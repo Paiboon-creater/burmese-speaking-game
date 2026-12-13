@@ -428,18 +428,50 @@ body {
   background: #f0f9ff;
   border: 3px solid var(--border-comic);
   border-radius: 22px;
-  padding: 20px 16px;
+  padding: 16px 16px 20px;
   text-align: center;
   box-shadow: 0 5px 0 var(--border-comic);
   margin-bottom: 16px;
+}
+
+.sentence-stage-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.stage-mascot-wrap {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  margin-top: -4px;
+  margin-left: -4px;
+  overflow: visible;
+}
+
+.stage-mascot-wrap .mascot-svg {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+.stage-header-controls {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
 }
 
 .mm-sentence-big {
   font-size: clamp(22px, 5.8vw, 34px);
   font-weight: 800;
   color: var(--ink);
-  margin: 8px 0 12px;
+  margin: 12px 0 14px;
   word-break: break-word;
+  position: relative;
+  z-index: 1;
 }
 
 .pron-box {

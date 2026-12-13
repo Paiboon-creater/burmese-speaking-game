@@ -600,13 +600,13 @@
 
         <!-- Sentence Display Stage -->
         <div class="sentence-stage">
-          <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:6px;">
-            <div style="width:74px; height:74px; flex-shrink:0;">
-              ${window.MascotUI.renderMascotSVG(state.mascotMood).replace('class="mascot-svg"', 'style="width:74px;height:74px;" class="mascot-svg"')}
+          <div class="sentence-stage-header">
+            <div class="stage-mascot-wrap">
+              ${window.MascotUI.renderMascotSVG(state.mascotMood)}
             </div>
-            <div style="text-align:left;">
+            <div class="stage-header-controls">
               <div style="font-size:12.5px; font-weight:900; color:#475569;">ฝึกออกเสียงประโยคนี้:</div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:5px;">
                 <button type="button" class="btn btn-sm ${state.showPron ? "btn-sky" : ""}" data-action="toggle-pron">
                   🗣️ คำอ่าน: ${state.showPron ? "แสดง" : "ซ่อน"}
                 </button>
