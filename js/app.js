@@ -346,13 +346,17 @@
       `;
     } else if (state.homeTab === "story") {
       const isPlayingStory = state.speakingStoryIdx >= 0;
+      const fullList =
+        Array.isArray(lesson.fullSentences) && lesson.fullSentences.length > 0
+          ? lesson.fullSentences
+          : lesson.sentences;
       tabHtml = `
         <div class="card card-sky">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-            <h3 style="margin:0; font-size:17px; font-weight:900;">📖 คำแปลภาพรวมแบบต่อเนื่อง</h3>
+            <h3 style="margin:0; font-size:17px; font-weight:900;">📖 ฟังทั้งประโยคเต็ม & คำแปลต่อเนื่อง</h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-sm ${isPlayingStory ? "btn-coral" : "btn-mint"}" data-action="${isPlayingStory ? "stop-story" : "play-story-normal"}">
-                ${isPlayingStory ? "⏹️ หยุดฟัง" : "🔊 ฟังทั้งเรื่อง (ปกติ)"}
+                ${isPlayingStory ? "⏹️ หยุดฟัง" : "🎧 ฟังทั้งเรื่องต่อเนื่อง (ปกติ)"}
               </button>
               ${
                 !isPlayingStory
@@ -366,18 +370,24 @@
             ${escapeHtml(lesson.fullTranslation)}
           </div>
 
-          <div style="font-size:13.5px; font-weight:900; margin-bottom:8px;">ฟังไล่ทีละประโยค:</div>
-          ${lesson.sentences
+          <div style="font-size:13.5px; font-weight:900; margin-bottom:8px;">กดฟังทีละประโยคเต็ม (${fullList.length} ประโยค):</div>
+          ${fullList
             .map(
               (s, idx) => `
               <div class="sentence-card-row ${state.speakingStoryIdx === idx ? "speaking-now" : ""}" style="margin-bottom:8px;">
                 <div style="flex:1; min-width:200px;">
                   <div class="myanmar-text" style="font-size:18px; font-weight:800;">${idx + 1}. ${escapeHtml(s.mm)}</div>
-                  <div style="font-size:12.5px; font-weight:800; color:#1e40af;">🗣️ ${escapeHtml(s.pron)}</div>
+                  <div style="font-size:12.5px; font-weight:800; color:#1e40af; margin-top:2px;">🗣️ ${escapeHtml(s.pron)}</div>
+                  <div style="font-size:12.5px; font-weight:700; color:#334155; margin-top:2px;">${escapeHtml(s.th)}</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
-                  🔊 ฟัง
-                </button>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
+                    🔊 ฟังทั้งประโยค
+                  </button>
+                  <button type="button" class="btn btn-sm btn-yellow" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="0.78">
+                    🐢 ช้าๆ
+                  </button>
+                </div>
               </div>
             `
             )
@@ -422,10 +432,19 @@
               <div class="progress-fill" style="width:${pct}%;"></div>
             </div>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-              <span style="font-size:13px; font-weight:900;">ผ่านแล้ว ${passedCount} / ${totalSentences} ประโยค (${pct}%)</span>
-              <button type="button" class="btn btn-mint" data-action="open-sentence" data-index="${nextIdx}">
-                🎤 ฝึกพูดประโยคที่ ${nextIdx + 1} เลย!
-              </button>
+              <span style="font-size:13px; font-weight:900;">ผ่านแล้ว ${passedCount} / ${totalSentences} ช่วง (${pct}%)</span>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-mint" data-action="open-sentence" data-index="${nextIdx}">
+                  🎤 ฝึกพูดช่วงที่ ${nextIdx + 1} เลย!
+                </button>
+                <button
+                  type="button"
+                  class="btn ${state.speakingStoryIdx >= 0 ? "btn-coral" : "btn-lavender"}"
+                  data-action="${state.speakingStoryIdx >= 0 ? "stop-story" : "play-story-normal"}"
+                >
+                  ${state.speakingStoryIdx >= 0 ? "⏹️ หยุดฟังทั้งเรื่อง" : "🎧 ฟังทั้งเรื่องต่อเนื่อง"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -450,6 +469,11 @@
   function renderPractice() {
     const lesson = getLesson();
     const s = lesson.sentences[state.sentenceIndex];
+    const fullSentenceObj =
+      Array.isArray(lesson.fullSentences) && typeof s.fullIndex === "number"
+        ? lesson.fullSentences[s.fullIndex]
+        : null;
+    const hasLongerFullSentence = Boolean(fullSentenceObj && fullSentenceObj.mm !== s.mm);
     const total = lesson.sentences.length;
     const isAlreadyPassed = (state.player.passedIds || []).includes(s.id);
     const unlockedCount = getUnlockedCount(lesson);
@@ -547,14 +571,39 @@
               : ""
           }
 
-          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:14px;">
+          <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:14px;">
             <button type="button" class="btn btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
-              🔊 ฟังเสียงพม่า (ปกติ)
+              🔊 ฟังช่วงนี้ (ปกติ)
             </button>
             <button type="button" class="btn btn-yellow" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="0.75">
               🐢 ฟังช้าๆ (ชัดๆ)
             </button>
+            ${
+              hasLongerFullSentence
+                ? `<button type="button" class="btn btn-lavender" data-action="speak-text" data-mm="${escapeHtml(fullSentenceObj.mm)}" data-rate="1" title="ฟังเสียงประโยคเต็มทั้งหมด">
+                    🎧 ฟังทั้งประโยคเต็ม
+                  </button>`
+                : ""
+            }
           </div>
+
+          ${
+            hasLongerFullSentence
+              ? `
+                <div style="margin-top:12px; padding:10px 12px; border-radius:14px; background:#f5f3ff; border:2px solid #1e293b; text-align:left;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:11.5px; font-weight:900; color:#334155;">🎧 ประโยคเต็มของช่วงนี้ (สำหรับฝึกฟังต่อเนื่อง):</span>
+                    <button type="button" class="btn btn-sm btn-yellow" data-action="speak-text" data-mm="${escapeHtml(fullSentenceObj.mm)}" data-rate="0.78">
+                      🐢 ฟังเต็มแบบช้าๆ
+                    </button>
+                  </div>
+                  <div class="myanmar-text" style="font-size:15.5px; font-weight:800; color:#0f172a; margin-top:4px;">
+                    ${escapeHtml(fullSentenceObj.mm)}
+                  </div>
+                </div>
+              `
+              : ""
+          }
         </div>
 
         <!-- Microphone Speaking Check Zone -->
@@ -728,7 +777,11 @@
     } else if (action === "play-story-normal" || action === "play-story-slow") {
       const rate = action === "play-story-slow" ? 0.78 : 1.0;
       const lesson = getLesson();
-      const texts = lesson.sentences.map((s) => s.mm);
+      const fullList =
+        Array.isArray(lesson.fullSentences) && lesson.fullSentences.length > 0
+          ? lesson.fullSentences
+          : lesson.sentences;
+      const texts = fullList.map((s) => s.mm);
       window.SoundFX.speakSequence(
         texts,
         rate,
