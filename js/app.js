@@ -1,7 +1,7 @@
 // ฝึกพูดพม่า! (Burmese Speaking Coach) — Main App
 (function () {
   const STORAGE_KEY = "mm_speak_player_v1";
-  const AVATARS = ["🐘", "🐱", "🐼", "🐰", "🦊", "🐥", "🐸", "🐻"];
+  const AVATARS = ["🚀", "👨‍🚀", "👩‍🚀", "🛸", "👽", "🤖", "🪐", "🌟"];
 
   const state = {
     view: "welcome", // "welcome" | "home" | "practice" | "complete"
@@ -20,7 +20,7 @@
     recordedUrl: null,
     selfRecError: "",
     speakingStoryIdx: -1,
-    welcomeAvatar: "🐘",
+    welcomeAvatar: "🚀",
   };
 
   function getLessons() {
@@ -39,7 +39,7 @@
         if (parsed && typeof parsed === "object") {
           return {
             name: parsed.name || "",
-            avatar: parsed.avatar || "🐘",
+            avatar: parsed.avatar || "🚀",
             hasNamed: Boolean(parsed.hasNamed),
             unlockedByLesson: parsed.unlockedByLesson || {},
             bestScores: parsed.bestScores || {},
@@ -50,7 +50,7 @@
     } catch {}
     return {
       name: "",
-      avatar: "🐘",
+      avatar: "🚀",
       hasNamed: false,
       unlockedByLesson: {},
       bestScores: {},
@@ -228,10 +228,10 @@
     return `
       <header class="top-bar">
         <button class="brand-btn" data-action="go-home" type="button">
-          <div class="brand-badge">🎤</div>
+          <div class="brand-badge">🚀</div>
           <div>
-            <div class="brand-title">ฝึกพูดพม่า!</div>
-            <div class="brand-sub">เกมฝึกออกเสียงภาษาพม่าทีละประโยค</div>
+            <div class="brand-title">จรวดอวกาศฝึกพูดพม่า!</div>
+            <div class="brand-sub">ตะลุยอวกาศฝึกออกเสียงทีละประโยค</div>
           </div>
         </button>
 
@@ -256,15 +256,15 @@
     return `
       <section class="card card-yellow" style="max-width:480px; margin:16px auto; text-align:center;">
         <div style="margin-bottom:6px;">${window.MascotUI.renderMascotSVG("happy")}</div>
-        <div class="speech-bubble">มิงกะลาบา! มาฝึกพูดภาษาพม่าทีละประโยคกันเถอะ 🎤✨</div>
-        <h1 style="margin:6px 0 6px; font-size:23px; font-weight:900;">ฝึกออกเสียงภาษาพม่า</h1>
+        <div class="speech-bubble">มิงกะลาบา กัปตัน! เตรียมขึ้นจรวดฝึกพูดพม่ากันเถอะ 🚀✨</div>
+        <h1 style="margin:6px 0 6px; font-size:23px; font-weight:900;">ภารกิจจรวดอวกาศ ฝึกพูดพม่า</h1>
         <p style="margin:0 0 16px; font-size:13.5px; font-weight:700; color:#334155;">
-          ฟังเสียงพม่าแท้ ➔ กดไมค์ฝึกพูดตาม ➔ ออกเสียงผ่านก็ไปประโยคถัดไปทันที!
+          ฟังเสียงพม่าแท้ ➔ กดไมค์จุดไอพ่นพูดตาม ➔ ออกเสียงผ่านก็พุ่งไปสถานีถัดไปทันที!
         </p>
 
         <form id="welcomeForm" style="text-align:left;">
           <label for="welcomeNameInput" style="display:block; font-size:13.5px; font-weight:900; margin-bottom:6px;">
-            ✏️ พิมพ์ชื่อเล่นของคุณ:
+            👨‍🚀 พิมพ์ชื่อกัปตัน (ชื่อเล่นของคุณ):
           </label>
           <input
             id="welcomeNameInput"
@@ -272,12 +272,12 @@
             type="text"
             maxlength="24"
             value="${escapeHtml(p.name)}"
-            placeholder="เช่น น้องมิน, พี่บอม..."
+            placeholder="เช่น กัปตันมิน, พี่บอม..."
             autocomplete="off"
             required
           />
 
-          <div style="font-size:13.5px; font-weight:900; margin:14px 0 6px;">🎨 เลือกตัวการ์ตูน:</div>
+          <div style="font-size:13.5px; font-weight:900; margin:14px 0 6px;">🪐 เลือกสัญลักษณ์นักบินอวกาศ:</div>
           <div class="avatar-picker">
             ${AVATARS.map(
               (av) => `
@@ -289,7 +289,7 @@
           </div>
 
           <button type="submit" class="btn btn-lg btn-mint" style="width:100%;">
-            🚀 เข้าสู่บทเรียนฝึกพูด!
+            🚀 ปล่อยจรวดเข้าสู่ภารกิจ!
           </button>
         </form>
       </section>
@@ -424,12 +424,17 @@
         <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
           <div style="flex-shrink:0; margin:0 auto;">${window.MascotUI.renderMascotSVG("happy")}</div>
           <div style="flex:1; min-width:220px;">
-            <div class="speech-bubble">มิงกะลาบา คุณ${escapeHtml(p.name)}! มาฝึกพูดให้คล่องกันเถอะ 🎤</div>
-            <h1 style="margin:4px 0 4px; font-size:21px; font-weight:900;">${lesson.icon} ${escapeHtml(lesson.title)}</h1>
+            <div class="speech-bubble">มิงกะลาบา กัปตัน${escapeHtml(p.name)}! พร้อมจุดไอพ่นฝึกพูดหรือยัง 🚀</div>
+            <h1 style="margin:4px 0 4px; font-size:21px; font-weight:900;">🪐 ${escapeHtml(lesson.title)}</h1>
             <p style="margin:0 0 10px; font-size:13px; font-weight:700; color:#334155;">${escapeHtml(lesson.subtitle)}</p>
 
-            <div class="progress-track" style="margin-bottom:10px;">
-              <div class="progress-fill" style="width:${pct}%;"></div>
+            <div class="rocket-progress-wrap">
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${Math.max(8, pct)}%;">
+                  <span class="progress-rocket-icon">🚀</span>
+                </div>
+              </div>
+              <span class="progress-planet-end">🪐</span>
             </div>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
               <span style="font-size:13px; font-weight:900;">ผ่านแล้ว ${passedCount} / ${totalSentences} ช่วง (${pct}%)</span>
@@ -535,8 +540,13 @@
           </span>
         </div>
 
-        <div class="progress-track">
-          <div class="progress-fill" style="width:${pct}%;"></div>
+        <div class="rocket-progress-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${Math.max(8, pct)}%;">
+              <span class="progress-rocket-icon">🚀</span>
+            </div>
+          </div>
+          <span class="progress-planet-end">🪐</span>
         </div>
 
         <!-- Sentence Display Stage -->
@@ -687,12 +697,12 @@
     return `
       <section class="card card-mint" style="text-align:center; padding:24px 18px;">
         <div>${window.MascotUI.renderMascotSVG("party")}</div>
-        <h2 style="margin:8px 0 6px; font-size:24px; font-weight:900;">🎉 ยินดีด้วยคุณ${escapeHtml(p.name)}!</h2>
+        <h2 style="margin:8px 0 6px; font-size:24px; font-weight:900;">🚀 ภารกิจสำเร็จ กัปตัน${escapeHtml(p.name)}!</h2>
         <p style="margin:0 0 16px; font-size:15px; font-weight:800; color:#1e293b;">
-          ฝึกออกเสียงครบทั้ง ${lesson.sentences.length} ประโยคใน "${escapeHtml(lesson.title)}" แล้ว!
+          นำจรวดฝึกออกเสียงครบทั้ง ${lesson.sentences.length} ช่วงใน "${escapeHtml(lesson.title)}" ถึงดาวเป้าหมายแล้ว 🪐✨
         </p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-lg btn-yellow" data-action="open-sentence" data-index="0">🔄 ฝึกพูดใหม่ตั้งแต่ประโยค 1</button>
+          <button type="button" class="btn btn-lg btn-yellow" data-action="open-sentence" data-index="0">🔄 บินฝึกพูดใหม่ตั้งแต่ช่วง 1</button>
           <button type="button" class="btn btn-lg btn-sky" data-action="go-home">📖 ดูบทแปลและคำศัพท์</button>
         </div>
       </section>
