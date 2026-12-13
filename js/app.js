@@ -587,7 +587,7 @@
             ${
               canGoNext
                 ? isLast
-                  ? `<button type="button" class="btn btn-lg btn-mint" data-action="finish-lesson">🏆 ฉลองฝึกครบทั้ง 8 ประโยค!</button>`
+                  ? `<button type="button" class="btn btn-lg btn-mint" data-action="finish-lesson">🏆 ฉลองฝึกครบทั้ง ${total} ประโยค!</button>`
                   : `<button type="button" class="btn btn-lg btn-mint" data-action="open-sentence" data-index="${state.sentenceIndex + 1}">🚀 ไปประโยคที่ ${state.sentenceIndex + 2} เลย!</button>`
                 : ""
             }
