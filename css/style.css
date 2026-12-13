@@ -606,4 +606,80 @@ body {
   z-index: 60;
 }
 
+/* Word-by-Word Breakdown Box */
+.word-breakdown-box {
+  background: #ffffff;
+  border: 2.5px solid #1e293b;
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 3px 0 #1e293b;
+}
+
+.word-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.word-chip-card {
+  font-family: inherit;
+  text-align: left;
+  background: #f0f9ff;
+  border: 2px solid #1e293b;
+  border-radius: 14px;
+  padding: 9px 10px;
+  box-shadow: 0 3px 0 #1e293b;
+  cursor: pointer;
+  color: #0f172a;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.word-chip-card:hover {
+  background: #e0f2fe;
+  transform: translateY(-1px);
+}
+
+.word-chip-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1e293b;
+}
+
+.word-chip-card.speaking-now {
+  background: #fef08a !important;
+  border-color: #b45309 !important;
+}
+
+.word-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.word-chip-mm {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.word-chip-speaker {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.word-chip-pron {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1e40af;
+  margin-top: 2px;
+}
+
+.word-chip-th {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
 .hidden { display: none !important; }

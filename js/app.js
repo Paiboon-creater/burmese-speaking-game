@@ -20,6 +20,9 @@
     recordedUrl: null,
     selfRecError: "",
     speakingStoryIdx: -1,
+    speakingWordIdx: -1,
+    expandedWordRowId: null,
+    showPracticeWords: false,
     welcomeAvatar: "🚀",
   };
 
@@ -84,6 +87,8 @@
     window.SoundFX.stopSpeech();
     window.BurmeseSpeech.stopListening();
     state.speakingStoryIdx = -1;
+    state.speakingWordIdx = -1;
+    state.showPracticeWords = false;
     state.sentenceIndex = idx;
     state.mascotMood = "happy";
     state.listening = false;
@@ -296,6 +301,45 @@
     `;
   }
 
+  function renderWordBreakdownBox(words, boxId) {
+    if (!Array.isArray(words) || words.length === 0) return "";
+    return `
+      <div class="word-breakdown-box">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <span style="font-size:12.5px; font-weight:900; color:#0f172a;">🔍 แยกคำศัพท์ทีละคำ (${words.length} คำ — แตะที่คำหรือปุ่ม 🔊 เพื่อฟังเสียง):</span>
+          <button type="button" class="btn btn-sm btn-yellow" data-action="speak-words-seq" data-box="${escapeHtml(boxId)}">
+            🔊 ฟังไล่ทีละคำ
+          </button>
+        </div>
+        <div class="word-chips-grid">
+          ${words
+            .map((w, wIdx) => {
+              const ttsText = w.tts || w.mm;
+              const isNow = state.speakingWordIdx === wIdx && state.expandedWordRowId === boxId;
+              return `
+                <button
+                  type="button"
+                  class="word-chip-card ${isNow ? "speaking-now" : ""}"
+                  data-action="speak-text"
+                  data-mm="${escapeHtml(ttsText)}"
+                  data-rate="0.9"
+                  title="กดฟังเสียงคำว่า ${escapeHtml(w.mm)}"
+                >
+                  <div class="word-chip-top">
+                    <span class="myanmar-text word-chip-mm">${escapeHtml(w.mm)}</span>
+                    <span class="word-chip-speaker">🔊</span>
+                  </div>
+                  <div class="word-chip-pron">🗣️ ${escapeHtml(w.pron)}</div>
+                  <div class="word-chip-th">${escapeHtml(w.th)}</div>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+  }
+
   function renderHome() {
     const lesson = getLesson();
     const p = state.player;
@@ -316,6 +360,7 @@
               const isUnlocked = idx < unlockedCount;
               const best = Number((p.bestScores || {})[s.id] || 0);
               const cls = isPassed ? "passed" : isUnlocked ? "current" : "locked";
+              const isWordsOpen = state.expandedWordRowId === s.id;
               return `
                 <div class="sentence-card-row ${cls}">
                   <div style="display:flex; align-items:flex-start; gap:10px; flex:1; min-width:210px;">
@@ -330,6 +375,9 @@
                     <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1" title="ฟังเสียงพม่า">
                       🔊 ฟัง
                     </button>
+                    <button type="button" class="btn btn-sm ${isWordsOpen ? "btn-pink" : "btn-lavender"}" data-action="toggle-row-words" data-id="${escapeHtml(s.id)}" title="แยกดูคำแปลและฟังเสียงทีละคำ">
+                      🔍 ${isWordsOpen ? "ซ่อนคำศัพท์" : "แยกคำศัพท์"}
+                    </button>
                     ${
                       isUnlocked
                         ? `<button type="button" class="btn btn-sm ${isPassed ? "btn-mint" : "btn-yellow"}" data-action="open-sentence" data-index="${idx}">
@@ -338,6 +386,7 @@
                         : `<span class="btn btn-sm" style="opacity:0.75; cursor:not-allowed;">🔒 ล็อกอยู่</span>`
                     }
                   </div>
+                  ${isWordsOpen ? `<div style="width:100%; margin-top:6px;">${renderWordBreakdownBox(s.words, s.id)}</div>` : ""}
                 </div>
               `;
             })
@@ -588,14 +637,23 @@
             <button type="button" class="btn btn-yellow" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="0.75">
               🐢 ฟังช้าๆ (ชัดๆ)
             </button>
+            <button type="button" class="btn ${state.showPracticeWords ? "btn-pink" : "btn-lavender"}" data-action="toggle-practice-words">
+              🔍 ${state.showPracticeWords ? "ซ่อนแยกคำศัพท์" : "แยกคำศัพท์ทีละคำ"}
+            </button>
             ${
               hasLongerFullSentence
-                ? `<button type="button" class="btn btn-lavender" data-action="speak-text" data-mm="${escapeHtml(fullSentenceObj.mm)}" data-rate="1" title="ฟังเสียงประโยคเต็มทั้งหมด">
+                ? `<button type="button" class="btn btn-mint" data-action="speak-text" data-mm="${escapeHtml(fullSentenceObj.mm)}" data-rate="1" title="ฟังเสียงประโยคเต็มทั้งหมด">
                     🎧 ฟังทั้งประโยคเต็ม
                   </button>`
                 : ""
             }
           </div>
+
+          ${
+            state.showPracticeWords
+              ? `<div style="margin-top:12px; text-align:left;">${renderWordBreakdownBox(s.words, s.id)}</div>`
+              : ""
+          }
 
           ${
             hasLongerFullSentence
@@ -816,6 +874,39 @@
       state.showThai = !state.showThai;
       window.SoundFX.pop();
       render();
+    } else if (action === "toggle-row-words") {
+      const id = btn.getAttribute("data-id");
+      state.expandedWordRowId = state.expandedWordRowId === id ? null : id;
+      state.speakingWordIdx = -1;
+      window.SoundFX.pop();
+      render();
+    } else if (action === "toggle-practice-words") {
+      state.showPracticeWords = !state.showPracticeWords;
+      const lesson = getLesson();
+      const s = lesson.sentences[state.sentenceIndex];
+      state.expandedWordRowId = state.showPracticeWords && s ? s.id : null;
+      state.speakingWordIdx = -1;
+      window.SoundFX.pop();
+      render();
+    } else if (action === "speak-words-seq") {
+      const boxId = btn.getAttribute("data-box");
+      const lesson = getLesson();
+      const target = lesson.sentences.find((s) => s.id === boxId);
+      if (!target || !Array.isArray(target.words)) return;
+      state.expandedWordRowId = boxId;
+      const list = target.words.map((w) => w.tts || w.mm);
+      window.SoundFX.speakSequence(
+        list,
+        0.9,
+        (idx) => {
+          state.speakingWordIdx = idx;
+          render();
+        },
+        () => {
+          state.speakingWordIdx = -1;
+          render();
+        }
+      );
     } else if (action === "toggle-mic") {
       handleMicToggle();
     } else if (action === "toggle-self-rec-panel") {
