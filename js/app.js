@@ -1,0 +1,816 @@
+// ฝึกพูดพม่า! (Burmese Speaking Coach) — Main App
+(function () {
+  const STORAGE_KEY = "mm_speak_player_v1";
+  const AVATARS = ["🐘", "🐱", "🐼", "🐰", "🦊", "🐥", "🐸", "🐻"];
+
+  const state = {
+    view: "welcome", // "welcome" | "home" | "practice" | "complete"
+    homeTab: "sentences", // "sentences" | "story" | "vocab"
+    player: null,
+    lessonIndex: 0,
+    sentenceIndex: 0,
+    showPron: true,
+    showThai: true,
+    mascotMood: "happy",
+    listening: false,
+    interimText: "",
+    lastResult: null, // { transcript, score, passed, passScore, errorMsg }
+    showSelfRec: false,
+    recordingSelf: false,
+    recordedUrl: null,
+    selfRecError: "",
+    speakingStoryIdx: -1,
+    welcomeAvatar: "🐘",
+  };
+
+  function getLessons() {
+    return Array.isArray(window.SPEAKING_LESSONS) ? window.SPEAKING_LESSONS : [];
+  }
+
+  function getLesson() {
+    return getLessons()[state.lessonIndex] || getLessons()[0];
+  }
+
+  function loadPlayer() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return {
+            name: parsed.name || "",
+            avatar: parsed.avatar || "🐘",
+            hasNamed: Boolean(parsed.hasNamed),
+            unlockedByLesson: parsed.unlockedByLesson || {},
+            bestScores: parsed.bestScores || {},
+            passedIds: Array.isArray(parsed.passedIds) ? parsed.passedIds : [],
+          };
+        }
+      }
+    } catch {}
+    return {
+      name: "",
+      avatar: "🐘",
+      hasNamed: false,
+      unlockedByLesson: {},
+      bestScores: {},
+      passedIds: [],
+    };
+  }
+
+  function savePlayer(pl) {
+    state.player = pl;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(pl));
+    } catch {}
+  }
+
+  function getUnlockedCount(lesson) {
+    const val = Number((state.player.unlockedByLesson || {})[lesson.id] || 1);
+    return Math.min(lesson.sentences.length, Math.max(1, val));
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function openSentencePractice(idx) {
+    const lesson = getLesson();
+    if (!lesson || idx < 0 || idx >= lesson.sentences.length) return;
+    window.SoundFX.stopSpeech();
+    window.BurmeseSpeech.stopListening();
+    state.speakingStoryIdx = -1;
+    state.sentenceIndex = idx;
+    state.mascotMood = "happy";
+    state.listening = false;
+    state.interimText = "";
+    state.lastResult = null;
+    state.recordedUrl = null;
+    state.selfRecError = "";
+    state.showSelfRec = !window.BurmeseSpeech.isSupported;
+    state.view = "practice";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function markSentencePassed(lesson, sentenceIdx, score) {
+    const sentence = lesson.sentences[sentenceIdx];
+    const p = { ...state.player };
+    const passedSet = new Set(p.passedIds || []);
+    passedSet.add(sentence.id);
+    p.passedIds = Array.from(passedSet);
+
+    const prevBest = Number((p.bestScores || {})[sentence.id] || 0);
+    p.bestScores = { ...(p.bestScores || {}), [sentence.id]: Math.max(prevBest, score) };
+
+    const curUnlocked = getUnlockedCount(lesson);
+    if (sentenceIdx + 1 >= curUnlocked && sentenceIdx + 1 < lesson.sentences.length) {
+      p.unlockedByLesson = {
+        ...(p.unlockedByLesson || {}),
+        [lesson.id]: sentenceIdx + 2,
+      };
+    }
+    savePlayer(p);
+  }
+
+  function evaluateSpoken(transcript, alternatives = []) {
+    const lesson = getLesson();
+    const sentence = lesson.sentences[state.sentenceIndex];
+    const candidates = [transcript, ...(alternatives || [])].filter(Boolean);
+    let bestScore = 0;
+    let bestText = transcript;
+
+    for (const c of candidates) {
+      const sc = window.BurmeseSpeech.scoreBurmesePronunciation(sentence.mm, c);
+      if (sc >= bestScore) {
+        bestScore = sc;
+        bestText = c;
+      }
+    }
+
+    const passScore = sentence.passScore || 50;
+    const passed = bestScore >= passScore;
+
+    state.listening = false;
+    state.interimText = "";
+    state.lastResult = {
+      transcript: bestText,
+      score: bestScore,
+      passed,
+      passScore,
+      errorMsg: "",
+    };
+
+    if (passed) {
+      state.mascotMood = "party";
+      markSentencePassed(lesson, state.sentenceIndex, bestScore);
+      window.SoundFX.fanfare();
+      setTimeout(() => window.MascotUI.launchConfetti(), 100);
+    } else {
+      state.mascotMood = "oops";
+      window.SoundFX.tryAgain();
+    }
+
+    render();
+  }
+
+  function handleMicToggle() {
+    if (state.listening) {
+      window.BurmeseSpeech.stopListening();
+      state.listening = false;
+      state.mascotMood = "happy";
+      render();
+      return;
+    }
+
+    window.SoundFX.stopSpeech();
+    window.SoundFX.micStart();
+    state.listening = true;
+    state.mascotMood = "listen";
+    state.interimText = "";
+    state.lastResult = null;
+    render();
+
+    let gotFinal = false;
+
+    const ok = window.BurmeseSpeech.startListening({
+      onInterim: (txt) => {
+        state.interimText = txt;
+        const el = document.getElementById("liveInterimText");
+        if (el) el.textContent = txt;
+      },
+      onResult: (finalTxt, alts) => {
+        gotFinal = true;
+        evaluateSpoken(finalTxt, alts);
+      },
+      onError: (errCode) => {
+        state.listening = false;
+        state.mascotMood = "oops";
+        let msg = "ไม่ได้ยินเสียงพูด ลองกดปุ่มไมค์แล้วพูดใกล้ไมค์อีกครั้งนะ";
+        if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+          msg = "ยังไม่ได้อนุญาตสิทธิ์ไมโครโฟน กรุณากดอนุญาต (Allow) ที่แถบเบราว์เซอร์แล้วลองใหม่";
+        } else if (errCode === "unsupported") {
+          msg = "เบราว์เซอร์นี้ไม่รองรับตรวจเสียงอัตโนมัติ (แนะนำเปิดผ่าน Chrome หรือ Safari) หรือใช้โหมดอัดเสียงเทียบเองด้านล่างได้เลยครับ";
+          state.showSelfRec = true;
+        } else if (errCode === "no-speech") {
+          msg = "ไม่ได้ยินเสียงพูด ลองกดปุ่มไมค์แล้วพูดให้ดังชัดเจนขึ้นอีกนิดนะครับ";
+        }
+        state.lastResult = { transcript: "", score: 0, passed: false, passScore: 50, errorMsg: msg };
+        render();
+      },
+      onEnd: (lastText) => {
+        if (!gotFinal) {
+          if (lastText && lastText.trim()) {
+            evaluateSpoken(lastText.trim(), [lastText.trim()]);
+          } else if (state.listening) {
+            state.listening = false;
+            state.mascotMood = "happy";
+            render();
+          }
+        }
+      },
+    });
+
+    if (!ok) {
+      state.listening = false;
+      state.showSelfRec = true;
+      render();
+    }
+  }
+
+  function renderTopBar() {
+    const p = state.player;
+    const sfxOn = window.SoundFX.isEnabled();
+    return `
+      <header class="top-bar">
+        <button class="brand-btn" data-action="go-home" type="button">
+          <div class="brand-badge">🎤</div>
+          <div>
+            <div class="brand-title">ฝึกพูดพม่า!</div>
+            <div class="brand-sub">เกมฝึกออกเสียงภาษาพม่าทีละประโยค</div>
+          </div>
+        </button>
+
+        <div class="top-actions">
+          ${
+            p.hasNamed
+              ? `<button class="btn btn-sm btn-sky" data-action="edit-name" type="button" title="เปลี่ยนชื่อผู้เล่น">
+                  ${escapeHtml(p.avatar)} ${escapeHtml(p.name)}
+                </button>`
+              : ""
+          }
+          <button class="btn btn-sm ${sfxOn ? "btn-yellow" : ""}" data-action="toggle-sfx" type="button">
+            ${sfxOn ? "🔊 เสียงเปิด" : "🔇 ปิดเสียง"}
+          </button>
+        </div>
+      </header>
+    `;
+  }
+
+  function renderWelcome() {
+    const p = state.player;
+    return `
+      <section class="card card-yellow" style="max-width:480px; margin:16px auto; text-align:center;">
+        <div style="margin-bottom:6px;">${window.MascotUI.renderMascotSVG("happy")}</div>
+        <div class="speech-bubble">มิงกะลาบา! มาฝึกพูดภาษาพม่าทีละประโยคกันเถอะ 🎤✨</div>
+        <h1 style="margin:6px 0 6px; font-size:23px; font-weight:900;">ฝึกออกเสียงภาษาพม่า</h1>
+        <p style="margin:0 0 16px; font-size:13.5px; font-weight:700; color:#334155;">
+          ฟังเสียงพม่าแท้ ➔ กดไมค์ฝึกพูดตาม ➔ ออกเสียงผ่านก็ไปประโยคถัดไปทันที!
+        </p>
+
+        <form id="welcomeForm" style="text-align:left;">
+          <label for="welcomeNameInput" style="display:block; font-size:13.5px; font-weight:900; margin-bottom:6px;">
+            ✏️ พิมพ์ชื่อเล่นของคุณ:
+          </label>
+          <input
+            id="welcomeNameInput"
+            class="input-field"
+            type="text"
+            maxlength="24"
+            value="${escapeHtml(p.name)}"
+            placeholder="เช่น น้องมิน, พี่บอม..."
+            autocomplete="off"
+            required
+          />
+
+          <div style="font-size:13.5px; font-weight:900; margin:14px 0 6px;">🎨 เลือกตัวการ์ตูน:</div>
+          <div class="avatar-picker">
+            ${AVATARS.map(
+              (av) => `
+              <button type="button" class="avatar-option ${av === state.welcomeAvatar ? "selected" : ""}" data-action="pick-avatar" data-avatar="${av}">
+                ${av}
+              </button>
+            `
+            ).join("")}
+          </div>
+
+          <button type="submit" class="btn btn-lg btn-mint" style="width:100%;">
+            🚀 เข้าสู่บทเรียนฝึกพูด!
+          </button>
+        </form>
+      </section>
+    `;
+  }
+
+  function renderHome() {
+    const lesson = getLesson();
+    const p = state.player;
+    const totalSentences = lesson.sentences.length;
+    const passedCount = lesson.sentences.filter((s) => (p.passedIds || []).includes(s.id)).length;
+    const unlockedCount = getUnlockedCount(lesson);
+    const nextIdx = Math.min(unlockedCount - 1, totalSentences - 1);
+    const pct = Math.round((passedCount / totalSentences) * 100);
+
+    let tabHtml = "";
+
+    if (state.homeTab === "sentences") {
+      tabHtml = `
+        <div>
+          ${lesson.sentences
+            .map((s, idx) => {
+              const isPassed = (p.passedIds || []).includes(s.id);
+              const isUnlocked = idx < unlockedCount;
+              const best = Number((p.bestScores || {})[s.id] || 0);
+              const cls = isPassed ? "passed" : isUnlocked ? "current" : "locked";
+              return `
+                <div class="sentence-card-row ${cls}">
+                  <div style="display:flex; align-items:flex-start; gap:10px; flex:1; min-width:210px;">
+                    <span class="step-badge">${idx + 1}</span>
+                    <div>
+                      <div class="myanmar-text" style="font-size:19px; font-weight:800;">${escapeHtml(s.mm)}</div>
+                      <div style="font-size:12.5px; font-weight:800; color:#1e40af; margin-top:2px;">🗣️ ${escapeHtml(s.pron)}</div>
+                      <div style="font-size:12.5px; font-weight:700; color:#334155; margin-top:2px;">${escapeHtml(s.th)}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1" title="ฟังเสียงพม่า">
+                      🔊 ฟัง
+                    </button>
+                    ${
+                      isUnlocked
+                        ? `<button type="button" class="btn btn-sm ${isPassed ? "btn-mint" : "btn-yellow"}" data-action="open-sentence" data-index="${idx}">
+                            ${isPassed ? `⭐ ${best > 0 ? best + "%" : "ผ่านแล้ว"} • ฝึกซ้ำ` : "🎤 ฝึกพูด"}
+                          </button>`
+                        : `<span class="btn btn-sm" style="opacity:0.75; cursor:not-allowed;">🔒 ล็อกอยู่</span>`
+                    }
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    } else if (state.homeTab === "story") {
+      const isPlayingStory = state.speakingStoryIdx >= 0;
+      tabHtml = `
+        <div class="card card-sky">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:17px; font-weight:900;">📖 คำแปลภาพรวมแบบต่อเนื่อง</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm ${isPlayingStory ? "btn-coral" : "btn-mint"}" data-action="${isPlayingStory ? "stop-story" : "play-story-normal"}">
+                ${isPlayingStory ? "⏹️ หยุดฟัง" : "🔊 ฟังทั้งเรื่อง (ปกติ)"}
+              </button>
+              ${
+                !isPlayingStory
+                  ? `<button type="button" class="btn btn-sm btn-yellow" data-action="play-story-slow">🐢 ฟังทั้งเรื่อง (ช้าๆ)</button>`
+                  : ""
+              }
+            </div>
+          </div>
+
+          <div style="background:#ffffff; border:2.5px solid #1e293b; border-radius:16px; padding:14px 16px; font-size:14.5px; font-weight:700; line-height:1.75; color:#0f172a; margin-bottom:14px;">
+            ${escapeHtml(lesson.fullTranslation)}
+          </div>
+
+          <div style="font-size:13.5px; font-weight:900; margin-bottom:8px;">ฟังไล่ทีละประโยค:</div>
+          ${lesson.sentences
+            .map(
+              (s, idx) => `
+              <div class="sentence-card-row ${state.speakingStoryIdx === idx ? "speaking-now" : ""}" style="margin-bottom:8px;">
+                <div style="flex:1; min-width:200px;">
+                  <div class="myanmar-text" style="font-size:18px; font-weight:800;">${idx + 1}. ${escapeHtml(s.mm)}</div>
+                  <div style="font-size:12.5px; font-weight:800; color:#1e40af;">🗣️ ${escapeHtml(s.pron)}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
+                  🔊 ฟัง
+                </button>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+      `;
+    } else if (state.homeTab === "vocab") {
+      tabHtml = `
+        <div class="card card-lavender">
+          <h3 style="margin:0 0 12px; font-size:17px; font-weight:900;">📚 คำศัพท์น่ารู้เพิ่มเติม (${lesson.keyVocab.length} คำ)</h3>
+          ${lesson.keyVocab
+            .map(
+              (v) => `
+              <div class="sentence-card-row" style="margin-bottom:10px;">
+                <div style="flex:1; min-width:200px;">
+                  <div class="myanmar-text" style="font-size:22px; font-weight:800;">${escapeHtml(v.mm)}</div>
+                  <div style="font-size:13px; font-weight:800; color:#1e40af;">🗣️ คำอ่าน: ${escapeHtml(v.pron)}</div>
+                  <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-top:2px;">= ${escapeHtml(v.th)}</div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(v.mm)}" data-rate="1">🔊 ปกติ</button>
+                  <button type="button" class="btn btn-sm btn-yellow" data-action="speak-text" data-mm="${escapeHtml(v.mm)}" data-rate="0.75">🐢 ช้าๆ</button>
+                </div>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+      `;
+    }
+
+    return `
+      <section class="card card-yellow">
+        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+          <div style="flex-shrink:0; margin:0 auto;">${window.MascotUI.renderMascotSVG("happy")}</div>
+          <div style="flex:1; min-width:220px;">
+            <div class="speech-bubble">มิงกะลาบา คุณ${escapeHtml(p.name)}! มาฝึกพูดให้คล่องกันเถอะ 🎤</div>
+            <h1 style="margin:4px 0 4px; font-size:21px; font-weight:900;">${lesson.icon} ${escapeHtml(lesson.title)}</h1>
+            <p style="margin:0 0 10px; font-size:13px; font-weight:700; color:#334155;">${escapeHtml(lesson.subtitle)}</p>
+
+            <div class="progress-track" style="margin-bottom:10px;">
+              <div class="progress-fill" style="width:${pct}%;"></div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <span style="font-size:13px; font-weight:900;">ผ่านแล้ว ${passedCount} / ${totalSentences} ประโยค (${pct}%)</span>
+              <button type="button" class="btn btn-mint" data-action="open-sentence" data-index="${nextIdx}">
+                🎤 ฝึกพูดประโยคที่ ${nextIdx + 1} เลย!
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="nav-tabs">
+        <button type="button" class="nav-tab ${state.homeTab === "sentences" ? "active" : ""}" data-action="set-tab" data-tab="sentences">
+          🎤 ฝึกทีละประโยค (${totalSentences})
+        </button>
+        <button type="button" class="nav-tab ${state.homeTab === "story" ? "active" : ""}" data-action="set-tab" data-tab="story">
+          📖 บทแปลต่อเนื่อง
+        </button>
+        <button type="button" class="nav-tab ${state.homeTab === "vocab" ? "active" : ""}" data-action="set-tab" data-tab="vocab">
+          📚 คำศัพท์น่ารู้ (${lesson.keyVocab.length})
+        </button>
+      </div>
+
+      ${tabHtml}
+    `;
+  }
+
+  function renderPractice() {
+    const lesson = getLesson();
+    const s = lesson.sentences[state.sentenceIndex];
+    const total = lesson.sentences.length;
+    const isAlreadyPassed = (state.player.passedIds || []).includes(s.id);
+    const unlockedCount = getUnlockedCount(lesson);
+    const canGoNext = isAlreadyPassed || (state.lastResult && state.lastResult.passed) || state.sentenceIndex + 1 < unlockedCount;
+    const isLast = state.sentenceIndex + 1 >= total;
+    const pct = Math.round(((state.sentenceIndex + 1) / total) * 100);
+
+    let resultHtml = "";
+    if (state.listening) {
+      resultHtml = `
+        <div class="speech-result info">
+          <div style="font-size:14px; font-weight:900;">👂 กำลังฟังเสียงภาษาพม่าของคุณ... พูดให้ชัดได้เลยครับ!</div>
+          <div class="wave-bars">
+            <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+          </div>
+          <div id="liveInterimText" class="myanmar-text" style="font-size:19px; font-weight:800; margin-top:6px; color:#1e40af;">
+            ${escapeHtml(state.interimText || "...")}
+          </div>
+        </div>
+      `;
+    } else if (state.lastResult) {
+      const r = state.lastResult;
+      if (r.errorMsg) {
+        resultHtml = `
+          <div class="speech-result retry">
+            <div style="font-size:14px; font-weight:900;">⚠️ ${escapeHtml(r.errorMsg)}</div>
+          </div>
+        `;
+      } else {
+        const barColor = r.passed ? "#4ade80" : r.score >= 35 ? "#facc15" : "#fb7185";
+        resultHtml = `
+          <div class="speech-result ${r.passed ? "pass" : "retry"}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div style="font-size:16px; font-weight:900;">
+                ${r.passed ? "🎉 เยี่ยมมาก! ออกเสียงผ่านแล้ว!" : "💪 ใกล้เคียงแล้ว! ลองฟังช้าๆ แล้วพูดใหม่อีกครั้งนะ"}
+              </div>
+              <span style="font-size:16px; font-weight:900; padding:3px 10px; border-radius:999px; background:#ffffff; border:2px solid #1e293b;">
+                ${r.score}% (เกณฑ์ ${r.passScore}%)
+              </span>
+            </div>
+            <div class="score-meter-track">
+              <div class="score-meter-fill" style="width:${r.score}%; background:${barColor};"></div>
+            </div>
+            <div style="font-size:12.5px; font-weight:800; color:#334155;">สิ่งที่ระบบได้ยินจากไมค์:</div>
+            <div class="myanmar-text" style="font-size:18px; font-weight:800; color:#0f172a; margin-top:2px;">
+              "${escapeHtml(r.transcript)}"
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    return `
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="btn btn-sm" data-action="go-home">← กลับหน้ารวมบท</button>
+          <span style="font-size:13px; font-weight:900; padding:5px 12px; border-radius:999px; background:#fde047; border:2px solid #1e293b;">
+            ประโยคที่ ${state.sentenceIndex + 1} / ${total}
+          </span>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${pct}%;"></div>
+        </div>
+
+        <!-- Sentence Display Stage -->
+        <div class="sentence-stage">
+          <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:6px;">
+            <div style="width:74px; height:74px; flex-shrink:0;">
+              ${window.MascotUI.renderMascotSVG(state.mascotMood).replace('class="mascot-svg"', 'style="width:74px;height:74px;" class="mascot-svg"')}
+            </div>
+            <div style="text-align:left;">
+              <div style="font-size:12.5px; font-weight:900; color:#475569;">ฝึกออกเสียงประโยคนี้:</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+                <button type="button" class="btn btn-sm ${state.showPron ? "btn-sky" : ""}" data-action="toggle-pron">
+                  🗣️ คำอ่าน: ${state.showPron ? "แสดง" : "ซ่อน"}
+                </button>
+                <button type="button" class="btn btn-sm ${state.showThai ? "btn-yellow" : ""}" data-action="toggle-thai">
+                  🇹🇭 คำแปล: ${state.showThai ? "แสดง" : "ซ่อน"}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mm-sentence-big myanmar-text">${escapeHtml(s.mm)}</div>
+
+          ${
+            state.showPron
+              ? `<div class="pron-box">🗣️ คำอ่าน: ${escapeHtml(s.pron)}</div>`
+              : ""
+          }
+          ${
+            state.showThai
+              ? `<div class="th-box">🇹🇭 คำแปล: ${escapeHtml(s.th)}</div>`
+              : ""
+          }
+
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:14px;">
+            <button type="button" class="btn btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
+              🔊 ฟังเสียงพม่า (ปกติ)
+            </button>
+            <button type="button" class="btn btn-yellow" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="0.75">
+              🐢 ฟังช้าๆ (ชัดๆ)
+            </button>
+          </div>
+        </div>
+
+        <!-- Microphone Speaking Check Zone -->
+        <div class="mic-zone">
+          <button
+            type="button"
+            class="mic-btn-big ${state.listening ? "listening" : ""}"
+            data-action="toggle-mic"
+          >
+            ${state.listening ? "⏹️ กำลังฟัง... แตะเพื่อหยุดและตรวจ" : "🎤 แตะเพื่อพูดออกเสียงพม่า"}
+          </button>
+
+          <div style="font-size:12px; font-weight:700; color:#475569; margin-top:8px;">
+            ${
+              window.BurmeseSpeech.isSupported
+                ? "แนะนำ: กดฟังเสียงก่อน 1 รอบ แล้วกดปุ่มไมค์พูดตามได้เลยครับ (ใช้ได้ดีที่สุดบน Chrome / Safari)"
+                : "เบราว์เซอร์นี้ไม่รองรับตรวจเสียงอัตโนมัติ ใช้โหมดอัดเสียงเทียบเองด้านล่างได้เลยครับ"
+            }
+          </div>
+
+          ${resultHtml}
+
+          <!-- Action Next / Retry Row -->
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:14px;">
+            ${
+              state.sentenceIndex > 0
+                ? `<button type="button" class="btn" data-action="open-sentence" data-index="${state.sentenceIndex - 1}">← ประโยคก่อนหน้า</button>`
+                : ""
+            }
+            ${
+              canGoNext
+                ? isLast
+                  ? `<button type="button" class="btn btn-lg btn-mint" data-action="finish-lesson">🏆 ฉลองฝึกครบทั้ง 8 ประโยค!</button>`
+                  : `<button type="button" class="btn btn-lg btn-mint" data-action="open-sentence" data-index="${state.sentenceIndex + 1}">🚀 ไปประโยคที่ ${state.sentenceIndex + 2} เลย!</button>`
+                : ""
+            }
+          </div>
+
+          <!-- Optional Self-Recording Fallback for unsupported mobile in-app browsers -->
+          <div style="margin-top:14px; padding-top:10px; border-top:2px dashed #cbd5e1;">
+            <button type="button" class="btn btn-sm btn-lavender" data-action="toggle-self-rec-panel">
+              🎙️ ${state.showSelfRec ? "ซ่อนโหมดอัดเสียงเทียบเอง" : "ไมค์ตรวจไม่ขึ้น? ใช้โหมดอัดเสียงเทียบเอง"}
+            </button>
+
+            ${
+              state.showSelfRec
+                ? `
+                  <div style="margin-top:10px; padding:12px; border-radius:14px; background:#f5f3ff; border:2px solid #1e293b; text-align:center;">
+                    <div style="font-size:12.5px; font-weight:800; margin-bottom:8px;">
+                      โหมดสำรอง: อัดเสียงพูดของตัวเองแล้วกดฟังเทียบกับเสียงต้นฉบับได้เลยครับ
+                    </div>
+                    <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-sm ${state.recordingSelf ? "btn-coral" : "btn-pink"}" data-action="toggle-self-record">
+                        ${state.recordingSelf ? "⏹️ หยุดอัดเสียง" : "⏺️ อัดเสียงตัวเอง"}
+                      </button>
+                      ${
+                        state.recordedUrl
+                          ? `<button type="button" class="btn btn-sm btn-sky" data-action="play-self-record">▶️ ฟังเสียงที่อัดไว้</button>
+                             <button type="button" class="btn btn-sm btn-mint" data-action="pass-by-self">✅ พูดตามได้แล้ว ผ่านข้อนี้</button>`
+                          : ""
+                      }
+                    </div>
+                    ${
+                      state.selfRecError
+                        ? `<div style="font-size:12px; font-weight:800; color:#be123c; margin-top:6px;">${escapeHtml(state.selfRecError)}</div>`
+                        : ""
+                    }
+                  </div>
+                `
+                : ""
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderComplete() {
+    const lesson = getLesson();
+    const p = state.player;
+    return `
+      <section class="card card-mint" style="text-align:center; padding:24px 18px;">
+        <div>${window.MascotUI.renderMascotSVG("party")}</div>
+        <h2 style="margin:8px 0 6px; font-size:24px; font-weight:900;">🎉 ยินดีด้วยคุณ${escapeHtml(p.name)}!</h2>
+        <p style="margin:0 0 16px; font-size:15px; font-weight:800; color:#1e293b;">
+          ฝึกออกเสียงครบทั้ง ${lesson.sentences.length} ประโยคใน "${escapeHtml(lesson.title)}" แล้ว!
+        </p>
+        <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-lg btn-yellow" data-action="open-sentence" data-index="0">🔄 ฝึกพูดใหม่ตั้งแต่ประโยค 1</button>
+          <button type="button" class="btn btn-lg btn-sky" data-action="go-home">📖 ดูบทแปลและคำศัพท์</button>
+        </div>
+      </section>
+    `;
+  }
+
+  function render() {
+    const root = document.getElementById("app");
+    if (!root) return;
+    let body = "";
+    if (state.view === "welcome") body = renderWelcome();
+    else if (state.view === "practice") body = renderPractice();
+    else if (state.view === "complete") body = renderComplete();
+    else body = renderHome();
+
+    root.innerHTML = renderTopBar() + body;
+  }
+
+  // Submit Welcome Name Form
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.id === "welcomeForm") {
+      e.preventDefault();
+      const inp = document.getElementById("welcomeNameInput");
+      const name = inp ? inp.value.trim() : "";
+      if (!name) return;
+      savePlayer({
+        ...state.player,
+        name,
+        avatar: state.welcomeAvatar,
+        hasNamed: true,
+      });
+      window.SoundFX.correct();
+      state.view = "home";
+      render();
+    }
+  });
+
+  // Global Delegated Clicks
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    const action = btn.getAttribute("data-action");
+
+    if (action === "go-home") {
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.stopListening();
+      state.listening = false;
+      state.speakingStoryIdx = -1;
+      window.SoundFX.pop();
+      state.view = state.player.hasNamed ? "home" : "welcome";
+      render();
+    } else if (action === "edit-name") {
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.stopListening();
+      state.welcomeAvatar = state.player.avatar || "🐘";
+      state.view = "welcome";
+      render();
+    } else if (action === "toggle-sfx") {
+      window.SoundFX.toggle();
+      render();
+    } else if (action === "pick-avatar") {
+      state.welcomeAvatar = btn.getAttribute("data-avatar") || "🐘";
+      document.querySelectorAll(".avatar-option").forEach((el) => el.classList.remove("selected"));
+      btn.classList.add("selected");
+      window.SoundFX.pop();
+    } else if (action === "set-tab") {
+      window.SoundFX.stopSpeech();
+      state.speakingStoryIdx = -1;
+      state.homeTab = btn.getAttribute("data-tab") || "sentences";
+      window.SoundFX.pop();
+      render();
+    } else if (action === "open-sentence") {
+      const idx = Number(btn.getAttribute("data-index") || 0);
+      openSentencePractice(idx);
+    } else if (action === "speak-text") {
+      const mm = btn.getAttribute("data-mm") || "";
+      const rate = Number(btn.getAttribute("data-rate") || 1);
+      window.BurmeseSpeech.stopListening();
+      state.listening = false;
+      state.speakingStoryIdx = -1;
+      window.SoundFX.speakBurmese(mm, rate);
+    } else if (action === "play-story-normal" || action === "play-story-slow") {
+      const rate = action === "play-story-slow" ? 0.78 : 1.0;
+      const lesson = getLesson();
+      const texts = lesson.sentences.map((s) => s.mm);
+      window.SoundFX.speakSequence(
+        texts,
+        rate,
+        (idx) => {
+          state.speakingStoryIdx = idx;
+          render();
+        },
+        () => {
+          state.speakingStoryIdx = -1;
+          render();
+        }
+      );
+    } else if (action === "stop-story") {
+      window.SoundFX.stopSpeech();
+      state.speakingStoryIdx = -1;
+      render();
+    } else if (action === "toggle-pron") {
+      state.showPron = !state.showPron;
+      window.SoundFX.pop();
+      render();
+    } else if (action === "toggle-thai") {
+      state.showThai = !state.showThai;
+      window.SoundFX.pop();
+      render();
+    } else if (action === "toggle-mic") {
+      handleMicToggle();
+    } else if (action === "toggle-self-rec-panel") {
+      state.showSelfRec = !state.showSelfRec;
+      window.SoundFX.pop();
+      render();
+    } else if (action === "toggle-self-record") {
+      state.selfRecError = "";
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.toggleSelfRecord({
+        onStateChange: (rec) => {
+          state.recordingSelf = rec;
+          state.mascotMood = rec ? "listen" : "happy";
+          render();
+        },
+        onRecorded: (url) => {
+          state.recordedUrl = url;
+          window.SoundFX.pop();
+          render();
+        },
+        onError: (msg) => {
+          state.selfRecError = msg;
+          render();
+        },
+      });
+    } else if (action === "play-self-record") {
+      if (state.recordedUrl) {
+        const a = new Audio(state.recordedUrl);
+        a.play().catch(() => {});
+      }
+    } else if (action === "pass-by-self") {
+      const lesson = getLesson();
+      markSentencePassed(lesson, state.sentenceIndex, 100);
+      state.lastResult = {
+        transcript: "(ผ่านจากการฝึกอัดเสียงเทียบเอง)",
+        score: 100,
+        passed: true,
+        passScore: 50,
+        errorMsg: "",
+      };
+      state.mascotMood = "party";
+      window.SoundFX.fanfare();
+      setTimeout(() => window.MascotUI.launchConfetti(), 100);
+      render();
+    } else if (action === "finish-lesson") {
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.stopListening();
+      state.view = "complete";
+      window.SoundFX.fanfare();
+      setTimeout(() => window.MascotUI.launchConfetti(), 100);
+      render();
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    state.player = loadPlayer();
+    state.welcomeAvatar = state.player.avatar || "🐘";
+    state.view = state.player.hasNamed ? "home" : "welcome";
+    render();
+  });
+})();
