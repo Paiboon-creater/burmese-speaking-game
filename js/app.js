@@ -7,7 +7,7 @@
     view: "welcome", // "welcome" | "home" | "practice" | "complete"
     homeTab: "sentences", // "sentences" | "story" | "vocab"
     player: null,
-    lessonIndex: 1, // เปิดมาเจอ บทที่ 2: เรื่องราวของดิฉัน ทันที (สลับไปบทที่ 1 ได้ตลอด)
+    lessonIndex: 2, // เปิดมาเจอ บทที่ 3: มีสิทธิ์ที่จะชื่นชม ทันที (สลับไปบทที่ 1–2 ได้ตลอด)
     sentenceIndex: 0,
     showPron: true,
     showThai: true,
