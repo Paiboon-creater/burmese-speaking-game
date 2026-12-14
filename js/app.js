@@ -7,7 +7,7 @@
     view: "welcome", // "welcome" | "home" | "practice" | "complete"
     homeTab: "sentences", // "sentences" | "story" | "vocab"
     player: null,
-    lessonIndex: 0,
+    lessonIndex: 1, // เปิดมาเจอ บทที่ 2: เรื่องราวของดิฉัน ทันที (สลับไปบทที่ 1 ได้ตลอด)
     sentenceIndex: 0,
     showPron: true,
     showThai: true,
@@ -137,7 +137,7 @@
       }
     }
 
-    const passScore = sentence.passScore || 50;
+    const passScore = Math.min(35, sentence.passScore || 35);
     const passed = bestScore >= passScore;
 
     state.listening = false;
@@ -357,9 +357,8 @@
           ${lesson.sentences
             .map((s, idx) => {
               const isPassed = (p.passedIds || []).includes(s.id);
-              const isUnlocked = idx < unlockedCount;
               const best = Number((p.bestScores || {})[s.id] || 0);
-              const cls = isPassed ? "passed" : isUnlocked ? "current" : "locked";
+              const cls = isPassed ? "passed" : "current";
               const isWordsOpen = state.expandedWordRowId === s.id;
               return `
                 <div class="sentence-card-row ${cls}">
@@ -378,13 +377,9 @@
                     <button type="button" class="btn btn-sm ${isWordsOpen ? "btn-pink" : "btn-lavender"}" data-action="toggle-row-words" data-id="${escapeHtml(s.id)}" title="แยกดูคำแปลและฟังเสียงทีละคำ">
                       🔍 ${isWordsOpen ? "ซ่อนคำศัพท์" : "แยกคำศัพท์"}
                     </button>
-                    ${
-                      isUnlocked
-                        ? `<button type="button" class="btn btn-sm ${isPassed ? "btn-mint" : "btn-yellow"}" data-action="open-sentence" data-index="${idx}">
-                            ${isPassed ? `⭐ ${best > 0 ? best + "%" : "ผ่านแล้ว"} • ฝึกซ้ำ` : "🎤 ฝึกพูด"}
-                          </button>`
-                        : `<span class="btn btn-sm" style="opacity:0.75; cursor:not-allowed;">🔒 ล็อกอยู่</span>`
-                    }
+                    <button type="button" class="btn btn-sm ${isPassed ? "btn-mint" : "btn-yellow"}" data-action="open-sentence" data-index="${idx}">
+                      ${isPassed ? `⭐ ${best > 0 ? best + "%" : "ผ่านแล้ว"} • ฝึกซ้ำ` : "🎤 ฝึกพูด"}
+                    </button>
                   </div>
                   ${isWordsOpen ? `<div style="width:100%; margin-top:6px;">${renderWordBreakdownBox(s.words, s.id)}</div>` : ""}
                 </div>
@@ -468,7 +463,35 @@
       `;
     }
 
+    const allLessons = getLessons();
     return `
+      ${
+        allLessons.length > 1
+          ? `
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+              ${allLessons
+                .map((ls, lsIdx) => {
+                  const isAct = lsIdx === state.lessonIndex;
+                  const lsPassed = ls.sentences.filter((s) => (p.passedIds || []).includes(s.id)).length;
+                  return `
+                    <button
+                      type="button"
+                      class="btn ${isAct ? "btn-yellow" : ""}"
+                      style="flex:1; min-width:210px; justify-content:space-between;"
+                      data-action="select-lesson"
+                      data-lesson-index="${lsIdx}"
+                    >
+                      <span>${ls.icon || "🪐"} ${escapeHtml(ls.title)}</span>
+                      <span style="font-size:11.5px; opacity:0.85;">${lsPassed}/${ls.sentences.length}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          `
+          : ""
+      }
+
       <section class="card card-yellow">
         <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
           <div style="flex-shrink:0; margin:0 auto;">${window.MascotUI.renderMascotSVG("happy")}</div>
@@ -583,7 +606,7 @@
     return `
       <div class="card">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="btn btn-sm" data-action="go-home">← กลับหน้ารวมบท</button>
+          <button type="button" class="btn btn-sm btn-coral" data-action="go-home">🏠 ยกเลิก / กลับหน้า HOME</button>
           <span style="font-size:13px; font-weight:900; padding:5px 12px; border-radius:999px; background:#fde047; border:2px solid #1e293b;">
             ประโยคที่ ${state.sentenceIndex + 1} / ${total}
           </span>
@@ -830,6 +853,17 @@
       window.SoundFX.stopSpeech();
       state.speakingStoryIdx = -1;
       state.homeTab = btn.getAttribute("data-tab") || "sentences";
+      window.SoundFX.pop();
+      render();
+    } else if (action === "select-lesson") {
+      const idx = Number(btn.getAttribute("data-lesson-index") || 0);
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.stopListening();
+      state.speakingStoryIdx = -1;
+      state.speakingWordIdx = -1;
+      state.expandedWordRowId = null;
+      state.lessonIndex = idx;
+      state.sentenceIndex = 0;
       window.SoundFX.pop();
       render();
     } else if (action === "open-sentence") {
