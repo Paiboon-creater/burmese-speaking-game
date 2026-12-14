@@ -4,7 +4,8 @@
   const AVATARS = ["🚀", "👨‍🚀", "👩‍🚀", "🛸", "👽", "🤖", "🪐", "🌟"];
 
   const state = {
-    view: "welcome", // "welcome" | "home" | "practice" | "complete"
+    view: "welcome", // "welcome" | "home" | "practice" | "complete" | "flashcard-play"
+    activeSection: "lessons", // "lessons" | "flashcards"
     homeTab: "sentences", // "sentences" | "story" | "vocab"
     player: null,
     lessonIndex: 2, // เปิดมาเจอ บทที่ 3: มีสิทธิ์ที่จะชื่นชม ทันที (สลับไปบทที่ 1–2 ได้ตลอด)
@@ -464,33 +465,67 @@
     }
 
     const allLessons = getLessons();
+    const isFlashcards = state.activeSection === "flashcards";
+    const switcherHtml = `
+      <div class="fc-lesson-switcher">
+        <button
+          type="button"
+          class="btn ${isFlashcards ? "btn-mint" : "btn-pink"}"
+          style="width:100%; justify-content:space-between; border-width:3px;"
+          data-action="open-flashcards"
+        >
+          <span>⚡ บทพื้นฐาน: บัตรคำอ่านไว 3 วิ (55 คำ)</span>
+          <span style="font-size:11.5px; font-weight:900; background:#ffffff; padding:2px 9px; border-radius:999px; border:1.5px solid #0f172a;">
+            ${isFlashcards ? "กำลังเปิดอยู่" : "ฝึกก่อนอ่านประโยค"}
+          </span>
+        </button>
+        ${
+          allLessons.length > 0
+            ? `
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                ${allLessons
+                  .map((ls, lsIdx) => {
+                    const isAct = !isFlashcards && lsIdx === state.lessonIndex;
+                    const lsPassed = ls.sentences.filter((s) => (p.passedIds || []).includes(s.id)).length;
+                    return `
+                      <button
+                        type="button"
+                        class="btn ${isAct ? "btn-yellow" : ""}"
+                        style="flex:1; min-width:210px; justify-content:space-between;"
+                        data-action="select-lesson"
+                        data-lesson-index="${lsIdx}"
+                      >
+                        <span>${ls.icon || "🪐"} ${escapeHtml(ls.title)}</span>
+                        <span style="font-size:11.5px; opacity:0.85;">${lsPassed}/${ls.sentences.length}</span>
+                      </button>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            `
+            : ""
+        }
+      </div>
+    `;
+
+    if (isFlashcards && window.FlashcardGame) {
+      return `
+        ${switcherHtml}
+        ${window.FlashcardGame.renderSetupSection()}
+      `;
+    }
+
     return `
-      ${
-        allLessons.length > 1
-          ? `
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-              ${allLessons
-                .map((ls, lsIdx) => {
-                  const isAct = lsIdx === state.lessonIndex;
-                  const lsPassed = ls.sentences.filter((s) => (p.passedIds || []).includes(s.id)).length;
-                  return `
-                    <button
-                      type="button"
-                      class="btn ${isAct ? "btn-yellow" : ""}"
-                      style="flex:1; min-width:210px; justify-content:space-between;"
-                      data-action="select-lesson"
-                      data-lesson-index="${lsIdx}"
-                    >
-                      <span>${ls.icon || "🪐"} ${escapeHtml(ls.title)}</span>
-                      <span style="font-size:11.5px; opacity:0.85;">${lsPassed}/${ls.sentences.length}</span>
-                    </button>
-                  `;
-                })
-                .join("")}
-            </div>
-          `
-          : ""
-      }
+      ${switcherHtml}
+
+      <div class="fc-note-banner">
+        <div style="flex:1; min-width:200px;">
+          <strong>💡 หมายเหตุ:</strong> ถ้ายังอ่านภาษาพม่าไม่คล่อง แนะนำให้ฝึกบทเรียน <strong>"⚡ บัตรคำอ่านไว 3 วิ (55 คำ)"</strong> ให้คล่องก่อน แล้วค่อยมาฝึกอ่านประโยคบทที่ 1–3 ครับ
+        </div>
+        <button type="button" class="btn btn-sm btn-mint" data-action="open-flashcards" style="flex-shrink:0;">
+          ⚡ ไปฝึกบัตรคำก่อนเลย
+        </button>
+      </div>
 
       <section class="card card-yellow">
         <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
@@ -793,6 +828,14 @@
   function render() {
     const root = document.getElementById("app");
     if (!root) return;
+
+    if (state.view === "flashcard-play" && window.FlashcardGame && window.FlashcardGame.isPlaying()) {
+      root.className = "app-wrapper fc-fullscreen-wrapper";
+      root.innerHTML = window.FlashcardGame.renderFullScreenPlay();
+      return;
+    }
+
+    root.className = "app-wrapper";
     let body = "";
     if (state.view === "welcome") body = renderWelcome();
     else if (state.view === "practice") body = renderPractice();
@@ -823,11 +866,30 @@
 
   // Global Delegated Clicks
   document.addEventListener("click", (e) => {
+    const fcBtn = e.target.closest("[data-fc]");
+    if (fcBtn && window.FlashcardGame) {
+      window.FlashcardGame.handleAction(
+        fcBtn,
+        () => {
+          state.activeSection = "flashcards";
+          state.view = "home";
+          render();
+        },
+        () => {
+          window.SoundFX.stopSpeech();
+          window.BurmeseSpeech.stopListening();
+          state.view = "flashcard-play";
+        }
+      );
+      return;
+    }
+
     const btn = e.target.closest("[data-action]");
     if (!btn) return;
     const action = btn.getAttribute("data-action");
 
     if (action === "go-home") {
+      if (window.FlashcardGame) window.FlashcardGame.stop();
       window.SoundFX.stopSpeech();
       window.BurmeseSpeech.stopListening();
       state.listening = false;
@@ -835,7 +897,18 @@
       window.SoundFX.pop();
       state.view = state.player.hasNamed ? "home" : "welcome";
       render();
+    } else if (action === "open-flashcards") {
+      if (window.FlashcardGame) window.FlashcardGame.stop();
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.stopListening();
+      state.speakingStoryIdx = -1;
+      state.activeSection = "flashcards";
+      state.view = "home";
+      window.SoundFX.pop();
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (action === "edit-name") {
+      if (window.FlashcardGame) window.FlashcardGame.stop();
       window.SoundFX.stopSpeech();
       window.BurmeseSpeech.stopListening();
       state.welcomeAvatar = state.player.avatar || "🐘";
@@ -856,12 +929,14 @@
       window.SoundFX.pop();
       render();
     } else if (action === "select-lesson") {
+      if (window.FlashcardGame) window.FlashcardGame.stop();
       const idx = Number(btn.getAttribute("data-lesson-index") || 0);
       window.SoundFX.stopSpeech();
       window.BurmeseSpeech.stopListening();
       state.speakingStoryIdx = -1;
       state.speakingWordIdx = -1;
       state.expandedWordRowId = null;
+      state.activeSection = "lessons";
       state.lessonIndex = idx;
       state.sentenceIndex = 0;
       window.SoundFX.pop();
@@ -995,10 +1070,19 @@
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (state.view === "flashcard-play" && window.FlashcardGame) {
+      window.FlashcardGame.handleKeydown(e);
+    }
+  });
+
   window.addEventListener("DOMContentLoaded", () => {
     state.player = loadPlayer();
-    state.welcomeAvatar = state.player.avatar || "🐘";
+    state.welcomeAvatar = state.player.avatar || "🚀";
     state.view = state.player.hasNamed ? "home" : "welcome";
+    if (window.FlashcardGame) {
+      window.FlashcardGame.init(render);
+    }
     render();
   });
 })();

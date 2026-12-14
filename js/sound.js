@@ -130,6 +130,13 @@
       playTone(540, 0.08, "sine", 0.12, 0);
       playTone(720, 0.07, "sine", 0.1, 0.04);
     },
+    tick() {
+      playTone(880, 0.045, "sine", 0.06, 0);
+    },
+    reveal() {
+      playTone(660, 0.07, "triangle", 0.1, 0);
+      playTone(880, 0.1, "triangle", 0.1, 0.06);
+    },
     micStart() {
       playTone(520, 0.09, "sine", 0.14, 0);
       playTone(780, 0.12, "sine", 0.15, 0.07);
