@@ -6,11 +6,11 @@
   let wakeLock = null;
 
   const fc = {
-    subTab: "flashcard", // "flashcard" | "quiz" | "board"
+    subTab: "quiz", // "quiz" (default: 4 choices) | "flashcard" | "board"
     pageFilter: 0, // 0 = all (55), 1, 2, 3
-    readSec: 3, // 3..10 seconds
+    readSec: 10, // 3..10 seconds (default: 10s)
     revealSec: 2, // 1.5 | 2 | 3
-    autoLoop: true,
+    autoLoop: false, // false = manual "Next Word" button by default
     game: null, // active play session when in flashcard-play view
   };
 
@@ -370,13 +370,13 @@
       bodyHtml = `
         <div class="card ${isFlash ? "card-yellow" : "card-mint"}">
           <h2 style="margin:0 0 4px; font-size:18px; font-weight:900;">
-            ${isFlash ? "⚡ บัตรคำอ่านไว 3 วินาที (วนอัตโนมัติต่อเนื่อง)" : "🎯 ทายคำอ่าน 4 ตัวเลือก (วนต่อเนื่อง)"}
+            ${isFlash ? "⚡ บัตรคำอ่านไว (55 คำ)" : "🎯 ทายคำอ่านภาษาไทย 4 ตัวเลือก (55 คำ)"}
           </h2>
           <p style="margin:0 0 12px; font-size:13px; font-weight:700; color:#334155; line-height:1.5;">
             ${
               isFlash
-                ? `สุ่มขึ้นอักษรพม่าให้ฝึกอ่านใน ${fc.readSec} วิ → เฉลยคำอ่านภาษาไทยด้านล่างอัตโนมัติ (ไม่บังตัวอักษรพม่า) → ขึ้นคำใหม่วนไปเรื่อยๆ โดยไม่ต้องกดปุ่ม!`
-                : "สุ่มคำพม่าพร้อม 4 ตัวเลือกคำอ่านภาษาไทย ตอบแล้วเฉลยด้านล่างและขึ้นคำใหม่วนไปเรื่อยๆ"
+                ? `สุ่มขึ้นอักษรพม่าให้ฝึกอ่านใน ${fc.readSec} วิ → เฉลยคำอ่านภาษาไทยด้านล่างนิ่งๆ ไม่บังตัวอักษรพม่า`
+                : `สุ่มคำพม่าพร้อมตัวเลือกคำอ่านภาษาไทย 4 ข้อ จับเวลา ${fc.readSec} วิก่อนเฉลย ${fc.autoLoop ? "แล้วขึ้นคำใหม่อัตโนมัติ" : "แล้วกดปุ่ม \"คำต่อไป\" เพื่อขึ้นข้อใหม่"}`
             }
           </p>
 
@@ -433,7 +433,7 @@
           }
 
           <button type="button" class="btn btn-lg ${isFlash ? "btn-mint" : "btn-yellow"}" style="width:100%; margin-top:14px;" data-fc="start" data-mode="${fc.subTab}">
-            🚀 เริ่มเล่นบัตรคำต่อเนื่อง (${pool.length} คำ วนไม่หยุด)
+            🚀 เริ่มเล่น (${pool.length} คำ • ${fc.readSec} วิ • ${fc.autoLoop ? "ออโต้ต่อเนื่อง" : "กดคำต่อไปเอง"})
           </button>
         </div>
       `;
@@ -444,8 +444,8 @@
         <strong>💡 หมายเหตุ:</strong> หากยังอ่านภาษาพม่าไม่คล่อง แนะนำให้ฝึกบทเรียน <strong>"บัตรคำอ่านไว 3 วิ (55 คำ)"</strong> นี้ให้คล่องก่อน แล้วค่อยไปฝึกอ่านประโยคบทที่ 1–3 ครับ
       </div>
       <div class="nav-tabs" style="margin-bottom:12px;">
-        <button type="button" class="nav-tab ${fc.subTab === "flashcard" ? "active" : ""}" data-fc="set-subtab" data-tab="flashcard">🃏 บัตรคำ 3 วิ</button>
         <button type="button" class="nav-tab ${fc.subTab === "quiz" ? "active" : ""}" data-fc="set-subtab" data-tab="quiz">🎯 4 ตัวเลือก</button>
+        <button type="button" class="nav-tab ${fc.subTab === "flashcard" ? "active" : ""}" data-fc="set-subtab" data-tab="flashcard">🃏 บัตรคำไว</button>
         <button type="button" class="nav-tab ${fc.subTab === "board" ? "active" : ""}" data-fc="set-subtab" data-tab="board">📚 ตาราง 55 คำ</button>
       </div>
       ${bodyHtml}
@@ -520,7 +520,7 @@
           <button type="button" class="btn fc-btn-main ${g.paused ? "btn-mint" : "btn-lavender"}" data-fc="toggle-pause">
             ${g.paused ? "▶️ เล่นต่อ" : "⏸️ หยุด"}
           </button>
-          <button type="button" class="btn fc-btn-main btn-yellow" data-fc="next-card">
+          <button type="button" class="btn fc-btn-main ${isReveal ? "btn-mint" : "btn-yellow"}" data-fc="next-card">
             ➡️ คำต่อไป
           </button>
         </div>
@@ -531,7 +531,7 @@
       <div class="fc-play-shell">
         <div class="fc-play-top">
           <button type="button" class="btn btn-sm btn-coral" data-fc="exit-play">🏠 กลับหน้าหลัก</button>
-          <span class="fc-top-title">⚡ บัตรคำอ่านไว 3 วิ</span>
+          <span class="fc-top-title">${g.mode === "quiz" ? "🎯 ทายคำอ่าน 4 ตัวเลือก" : "⚡ บัตรคำอ่านไว"}</span>
           <button type="button" class="btn btn-sm ${sfxOn ? "btn-yellow" : ""}" data-action="toggle-sfx" title="เปิด/ปิดเสียงติ๊ก">
             ${sfxOn ? "🔔" : "🔕"}
           </button>
