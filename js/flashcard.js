@@ -8,7 +8,7 @@
   const fc = {
     subTab: "flashcard", // "flashcard" | "quiz" | "board"
     pageFilter: 0, // 0 = all (55), 1, 2, 3
-    readSec: 3, // 2 | 3 | 5
+    readSec: 3, // 3..10 seconds
     revealSec: 2, // 1.5 | 2 | 3
     autoLoop: true,
     game: null, // active play session when in flashcard-play view
@@ -182,7 +182,46 @@
       if (global.SoundFX && global.SoundFX.reveal) global.SoundFX.reveal();
     }
 
-    renderCb();
+    if (g.mode === "flashcard") {
+      // Update only badge, answer zone, and bottom controls in-place so Burmese text stays 100% still with zero flicker
+      const cur = g.deck[g.idx];
+      const badgeEl = document.getElementById("fcCardBadge");
+      const ansEl = document.getElementById("fcAnswerZone");
+      const ctrlEl = document.getElementById("fcControls");
+      if (badgeEl && ansEl && ctrlEl) {
+        badgeEl.textContent = "หมวด: " + cur.card.group + " • แผ่นที่ " + cur.card.page;
+        ansEl.innerHTML = `
+          <div class="fc-reveal-box">
+            <div class="fc-reveal-hint">📖 คำอ่านภาษาไทย:</div>
+            <div class="fc-reveal-pron">${esc(cur.card.pron)}</div>
+          </div>
+        `;
+        ctrlEl.innerHTML = `
+          <div class="fc-action-row">
+            <button type="button" class="btn fc-btn-main ${g.paused ? "btn-mint" : "btn-lavender"}" data-fc="toggle-pause">
+              ${g.paused ? "▶️ เล่นต่อ" : "⏸️ หยุด"}
+            </button>
+            <button type="button" class="btn fc-btn-main btn-mint" data-fc="next-card">
+              ➡️ คำต่อไป
+            </button>
+          </div>
+        `;
+        const numEl = document.getElementById("fcTimerNum");
+        const fillEl = document.getElementById("fcTimerFill");
+        if (numEl) {
+          numEl.textContent = fc.autoLoop ? "คำใหม่ " + fc.revealSec.toFixed(1) + " วิ" : "📖 เฉลยแล้ว";
+          numEl.className = "fc-timer-num reveal";
+        }
+        if (fillEl) {
+          fillEl.style.width = "100%";
+          fillEl.className = "fc-timer-fill reveal";
+        }
+      } else {
+        renderCb();
+      }
+    } else {
+      renderCb();
+    }
     if (fc.autoLoop && !g.paused) {
       runPhaseTimer();
     }
@@ -349,11 +388,29 @@
             <button type="button" class="fc-pill ${fc.pageFilter === 3 ? "active" : ""}" data-fc="set-page" data-val="3">แผ่น 3 (18)</button>
           </div>
 
-          <div class="fc-sec-label">⏱️ เวลาให้อ่านต่อคำ:</div>
-          <div class="fc-pill-row">
-            <button type="button" class="fc-pill ${fc.readSec === 2 ? "active" : ""}" data-fc="set-read" data-val="2">🔥 2 วิ</button>
-            <button type="button" class="fc-pill ${fc.readSec === 3 ? "active" : ""}" data-fc="set-read" data-val="3">⚡ 3 วิ</button>
-            <button type="button" class="fc-pill ${fc.readSec === 5 ? "active" : ""}" data-fc="set-read" data-val="5">⏱️ 5 วิ</button>
+          <div class="fc-sec-label">⏱️ เวลาให้อ่านต่อคำ (ปรับได้ 3 – 10 วินาที):</div>
+          <div class="fc-time-picker">
+            <button type="button" class="btn btn-sm btn-sky" data-fc="step-read" data-delta="-1" ${fc.readSec <= 3 ? "disabled" : ""}>− 1 วิ</button>
+            <div id="fcTimeDisplay" class="fc-time-display">${fc.readSec} วินาที</div>
+            <button type="button" class="btn btn-sm btn-sky" data-fc="step-read" data-delta="1" ${fc.readSec >= 10 ? "disabled" : ""}>+ 1 วิ</button>
+          </div>
+          <input
+            type="range"
+            class="fc-range"
+            min="3"
+            max="10"
+            step="1"
+            value="${fc.readSec}"
+            data-fc-range="read"
+            aria-label="ปรับเวลาอ่าน 3 ถึง 10 วินาที"
+          />
+          <div class="fc-pill-row" style="margin-top:6px;">
+            ${[3, 4, 5, 6, 7, 8, 9, 10]
+              .map(
+                (sec) =>
+                  `<button type="button" class="fc-pill ${fc.readSec === sec ? "active" : ""}" data-fc="set-read" data-val="${sec}">${sec} วิ</button>`
+              )
+              .join("")}
           </div>
 
           <div class="fc-sec-label">🔄 การเปลี่ยนคำถัดไป:</div>
@@ -504,7 +561,7 @@
         </div>
 
         <div class="fc-card ${g.mode === "quiz" ? "compact" : ""}" style="background:${cur.card.color}; border-color:${cur.card.border};">
-          <div class="fc-card-badge">
+          <div id="fcCardBadge" class="fc-card-badge">
             ${isReveal ? "หมวด: " + esc(cur.card.group) + " • " : ""}แผ่นที่ ${cur.card.page}
           </div>
 
@@ -512,7 +569,7 @@
             <div class="myanmar-text fc-mm-huge">${esc(cur.card.mm)}</div>
           </div>
 
-          <div class="fc-answer-zone">
+          <div id="fcAnswerZone" class="fc-answer-zone">
             ${
               isReveal
                 ? `
@@ -546,7 +603,7 @@
           </div>
         </div>
 
-        <div class="fc-controls">
+        <div id="fcControls" class="fc-controls">
           ${controlsHtml}
         </div>
       </div>
@@ -566,7 +623,12 @@
       if (global.SoundFX) global.SoundFX.pop();
       renderCb();
     } else if (act === "set-read") {
-      fc.readSec = Number(el.getAttribute("data-val") || 3);
+      fc.readSec = Math.max(3, Math.min(10, Number(el.getAttribute("data-val") || 3)));
+      if (global.SoundFX) global.SoundFX.pop();
+      renderCb();
+    } else if (act === "step-read") {
+      const delta = Number(el.getAttribute("data-delta") || 0);
+      fc.readSec = Math.max(3, Math.min(10, fc.readSec + delta));
       if (global.SoundFX) global.SoundFX.pop();
       renderCb();
     } else if (act === "set-rev") {
@@ -634,6 +696,23 @@
     }
     return false;
   }
+
+  document.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t && t.getAttribute && t.getAttribute("data-fc-range") === "read") {
+      fc.readSec = Math.max(3, Math.min(10, Number(t.value || 3)));
+      const disp = document.getElementById("fcTimeDisplay");
+      if (disp) disp.textContent = fc.readSec + " วินาที";
+    }
+  });
+
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t && t.getAttribute && t.getAttribute("data-fc-range") === "read") {
+      fc.readSec = Math.max(3, Math.min(10, Number(t.value || 3)));
+      renderCb();
+    }
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && fc.game) {

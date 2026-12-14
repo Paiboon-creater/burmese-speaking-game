@@ -770,6 +770,31 @@ body {
   background: var(--sky);
 }
 
+.fc-time-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--white);
+  border: 2px solid var(--border-comic);
+  border-radius: 14px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.fc-time-display {
+  font-size: 18px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.fc-range {
+  width: 100%;
+  accent-color: #0284c7;
+  height: 28px;
+  cursor: pointer;
+}
+
 /* Board 14 Colored Boxes */
 .fc-group-grid {
   display: grid;
@@ -914,7 +939,7 @@ body {
 }
 
 .fc-timer-num.warn { background: var(--yellow); }
-.fc-timer-num.danger { background: var(--coral); animation: bouncePop 0.4s ease-in-out infinite; }
+.fc-timer-num.danger { background: var(--coral); }
 .fc-timer-num.reveal { background: var(--sky-soft); }
 .fc-timer-num.paused { background: var(--lavender); }
 
@@ -953,7 +978,6 @@ body {
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  animation: bouncePop 0.2s ease;
   overflow: hidden;
 }
 
@@ -1011,7 +1035,6 @@ body {
   border: 2.5px solid var(--border-comic);
   background: var(--yellow-soft);
   box-shadow: 0 4px 0 var(--border-comic);
-  animation: bouncePop 0.18s ease;
 }
 
 .fc-reveal-hint {
@@ -1083,6 +1106,6 @@ body {
   box-shadow: 0 1px 0 var(--border-comic);
 }
 
-.fc-choice-btn.ok { background: var(--mint) !important; animation: bouncePop 0.22s ease; }
+.fc-choice-btn.ok { background: var(--mint) !important; }
 .fc-choice-btn.bad { background: var(--coral) !important; }
 .fc-choice-btn.dim { opacity: 0.45; }
