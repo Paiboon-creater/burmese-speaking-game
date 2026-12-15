@@ -25,7 +25,110 @@
     expandedWordRowId: null,
     showPracticeWords: false,
     welcomeAvatar: "🚀",
+    linkCopied: false,
   };
+
+  function getAppUrl() {
+    try {
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        return window.location.href;
+      }
+    } catch {}
+    return "https://burmese-speaking-game.vercel.app";
+  }
+
+  function isInAppBrowser() {
+    const ua = navigator.userAgent || "";
+    return /Line\/|FBAN|FBAV|FB_IAB|Messenger|Instagram|MicroMessenger|WeChat|Zalo|TikTok|BytedanceWebview|;\s*wv\)|MiuiBrowser/i.test(ua);
+  }
+
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
+  function getChromeIntentUrl() {
+    try {
+      const u = new URL(getAppUrl());
+      return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.replace(":", "")};package=com.android.chrome;end`;
+    } catch {
+      return "intent://burmese-speaking-game.vercel.app/#Intent;scheme=https;package=com.android.chrome;end";
+    }
+  }
+
+  let copyResetTimer = null;
+  function copyAppLink() {
+    const url = getAppUrl();
+    const markCopied = () => {
+      state.linkCopied = true;
+      if (window.SoundFX) window.SoundFX.correct();
+      render();
+      if (copyResetTimer) clearTimeout(copyResetTimer);
+      copyResetTimer = setTimeout(() => {
+        state.linkCopied = false;
+        render();
+      }, 4000);
+    };
+
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, url.length);
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) {
+          markCopied();
+          return;
+        }
+      } catch {}
+      try {
+        window.prompt("ก๊อปปี้ลิงก์นี้แล้วนำไปเปิดใน Google Chrome ครับ:", url);
+      } catch {}
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(url).then(markCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function renderChromeHelperBanner(compact) {
+    const copied = state.linkCopied;
+    const url = getAppUrl();
+    return `
+      <div style="background:#fff1f2; border:2.5px solid #e11d48; border-radius:16px; padding:${compact ? "10px 12px" : "12px 14px"}; margin-bottom:12px; color:#0f172a; box-shadow:0 4px 0 #be123c; text-align:left;">
+        <div style="font-size:13px; font-weight:900; color:#9f1239; margin-bottom:4px;">
+          🎤 เปิดผ่านแอปแชท (LINE / Messenger) จะใช้ไมโครโฟนไม่ได้
+        </div>
+        <div style="font-size:12.5px; font-weight:700; color:#334155; margin-bottom:8px; line-height:1.45;">
+          กดปุ่มด้านล่างเพื่อก๊อปปี้ลิงก์ แล้วนำไปวางเปิดในแอป <strong>Google Chrome</strong> จะพูดออกเสียงด้วยไมค์ได้ทันทีครับ
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-sm ${copied ? "btn-mint" : "btn-yellow"}" data-action="copy-chrome-link" style="flex:1; min-width:190px;">
+            ${copied ? "✅ ก๊อปปี้ลิงก์แล้ว! ไปวางใน Chrome ได้เลย" : "📋 ก๊อปปี้ลิงก์เพื่อเปิดใน Chrome"}
+          </button>
+          ${
+            isAndroidDevice()
+              ? `<a href="${escapeHtml(getChromeIntentUrl())}" class="btn btn-sm btn-sky" style="text-decoration:none;">
+                   🌐 เปิดใน Chrome ทันที
+                 </a>`
+              : ""
+          }
+        </div>
+        <div style="margin-top:6px; font-size:11px; font-weight:700; color:#475569; word-break:break-all;">
+          ลิงก์: ${escapeHtml(url)}
+        </div>
+      </div>
+    `;
+  }
 
   function getLessons() {
     return Array.isArray(window.SPEAKING_LESSONS) ? window.SPEAKING_LESSONS : [];
@@ -249,6 +352,9 @@
                 </button>`
               : ""
           }
+          <button class="btn btn-sm ${state.linkCopied ? "btn-mint" : "btn-lavender"}" data-action="copy-chrome-link" type="button" title="ก๊อปปี้ลิงก์เพื่อนำไปเปิดใน Google Chrome">
+            ${state.linkCopied ? "✅ ก๊อปปี้ลิงก์แล้ว!" : "📋 ก๊อปปี้ลิงก์เปิด Chrome"}
+          </button>
           <button class="btn btn-sm ${sfxOn ? "btn-yellow" : ""}" data-action="toggle-sfx" type="button">
             ${sfxOn ? "🔊 เสียงเปิด" : "🔇 ปิดเสียง"}
           </button>
@@ -611,7 +717,19 @@
       if (r.errorMsg) {
         resultHtml = `
           <div class="speech-result retry">
-            <div style="font-size:14px; font-weight:900;">⚠️ ${escapeHtml(r.errorMsg)}</div>
+            <div style="font-size:14px; font-weight:900; margin-bottom:8px;">⚠️ ${escapeHtml(r.errorMsg)}</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <button type="button" class="btn btn-sm ${state.linkCopied ? "btn-mint" : "btn-yellow"}" data-action="copy-chrome-link">
+                ${state.linkCopied ? "✅ ก๊อปปี้ลิงก์แล้ว! ไปวางใน Chrome ได้เลย" : "📋 ก๊อปปี้ลิงก์เพื่อเปิดใน Chrome"}
+              </button>
+              ${
+                isAndroidDevice()
+                  ? `<a href="${escapeHtml(getChromeIntentUrl())}" class="btn btn-sm btn-sky" style="text-decoration:none;">
+                       🌐 เปิดใน Chrome ทันที
+                     </a>`
+                  : ""
+              }
+            </div>
           </div>
         `;
       } else {
@@ -734,6 +852,7 @@
 
         <!-- Microphone Speaking Check Zone -->
         <div class="mic-zone">
+          ${isInAppBrowser() ? renderChromeHelperBanner(true) : ""}
           <button
             type="button"
             class="mic-btn-big ${state.listening ? "listening" : ""}"
@@ -741,6 +860,19 @@
           >
             ${state.listening ? "⏹️ กำลังฟัง... แตะเพื่อหยุดและตรวจ" : "🎤 แตะเพื่อพูดออกเสียงพม่า"}
           </button>
+
+          <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="btn btn-sm ${state.linkCopied ? "btn-mint" : "btn-yellow"}" data-action="copy-chrome-link">
+              ${state.linkCopied ? "✅ ก๊อปปี้ลิงก์แล้ว! ไปวางใน Chrome ได้เลย" : "📋 ก๊อปปี้ลิงก์เพื่อเปิดใน Chrome"}
+            </button>
+            ${
+              isAndroidDevice()
+                ? `<a href="${escapeHtml(getChromeIntentUrl())}" class="btn btn-sm btn-sky" style="text-decoration:none;">
+                     🌐 เปิดใน Chrome ทันที
+                   </a>`
+                : ""
+            }
+          </div>
 
           <div style="font-size:12px; font-weight:700; color:#475569; margin-top:8px;">
             ${
@@ -842,7 +974,12 @@
     else if (state.view === "complete") body = renderComplete();
     else body = renderHome();
 
-    root.innerHTML = renderTopBar() + body;
+    const inAppTopBanner =
+      isInAppBrowser() && (state.view === "welcome" || state.view === "home")
+        ? renderChromeHelperBanner(false)
+        : "";
+
+    root.innerHTML = renderTopBar() + inAppTopBanner + body;
   }
 
   // Submit Welcome Name Form
@@ -917,6 +1054,8 @@
     } else if (action === "toggle-sfx") {
       window.SoundFX.toggle();
       render();
+    } else if (action === "copy-chrome-link") {
+      copyAppLink();
     } else if (action === "pick-avatar") {
       state.welcomeAvatar = btn.getAttribute("data-avatar") || "🐘";
       document.querySelectorAll(".avatar-option").forEach((el) => el.classList.remove("selected"));
