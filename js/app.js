@@ -8,7 +8,7 @@
     activeSection: "lessons", // "lessons" | "flashcards"
     homeTab: "sentences", // "sentences" | "story" | "vocab"
     player: null,
-    lessonIndex: 2, // เปิดมาเจอ บทที่ 3: มีสิทธิ์ที่จะชื่นชม ทันที (สลับไปบทที่ 1–2 ได้ตลอด)
+    lessonIndex: 3, // เปิดมาเจอ บทที่ 4: ชานมพม่า ทันที (สลับไปบทที่ 1–5 ได้ตลอด)
     sentenceIndex: 0,
     showPron: true,
     showThai: true,
@@ -626,7 +626,7 @@
 
       <div class="fc-note-banner">
         <div style="flex:1; min-width:200px;">
-          <strong>💡 หมายเหตุ:</strong> ถ้ายังอ่านภาษาพม่าไม่คล่อง แนะนำให้ฝึกบทเรียน <strong>"⚡ บัตรคำอ่านไว 3 วิ (55 คำ)"</strong> ให้คล่องก่อน แล้วค่อยมาฝึกอ่านประโยคบทที่ 1–3 ครับ
+          <strong>💡 หมายเหตุ:</strong> ถ้ายังอ่านภาษาพม่าไม่คล่อง แนะนำให้ฝึกบทเรียน <strong>"⚡ บัตรคำอ่านไว 3 วิ (55 คำ)"</strong> ให้คล่องก่อน แล้วค่อยมาฝึกอ่านประโยคบทที่ 1–5 ครับ
         </div>
         <button type="button" class="btn btn-sm btn-mint" data-action="open-flashcards" style="flex-shrink:0;">
           ⚡ ไปฝึกบัตรคำก่อนเลย

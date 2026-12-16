@@ -441,7 +441,7 @@
 
     return `
       <div class="fc-note-banner">
-        <strong>💡 หมายเหตุ:</strong> หากยังอ่านภาษาพม่าไม่คล่อง แนะนำให้ฝึกบทเรียน <strong>"บัตรคำอ่านไว 3 วิ (55 คำ)"</strong> นี้ให้คล่องก่อน แล้วค่อยไปฝึกอ่านประโยคบทที่ 1–3 ครับ
+        <strong>💡 หมายเหตุ:</strong> หากยังอ่านภาษาพม่าไม่คล่อง แนะนำให้ฝึกบทเรียน <strong>"บัตรคำอ่านไว 3 วิ (55 คำ)"</strong> นี้ให้คล่องก่อน แล้วค่อยไปฝึกอ่านประโยคบทที่ 1–5 ครับ
       </div>
       <div class="nav-tabs" style="margin-bottom:12px;">
         <button type="button" class="nav-tab ${fc.subTab === "quiz" ? "active" : ""}" data-fc="set-subtab" data-tab="quiz">🎯 4 ตัวเลือก</button>
