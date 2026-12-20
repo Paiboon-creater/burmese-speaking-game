@@ -270,6 +270,7 @@
   function handleMicToggle() {
     if (state.listening) {
       window.BurmeseSpeech.stopListening();
+      if (window.SoundFX.setMicActive) window.SoundFX.setMicActive(false);
       state.listening = false;
       state.mascotMood = "happy";
       render();
@@ -277,6 +278,7 @@
     }
 
     window.SoundFX.stopSpeech();
+    if (window.SoundFX.setMicActive) window.SoundFX.setMicActive(true);
     window.SoundFX.micStart();
     state.listening = true;
     state.mascotMood = "listen";
@@ -294,9 +296,11 @@
       },
       onResult: (finalTxt, alts) => {
         gotFinal = true;
+        if (window.SoundFX.setMicActive) window.SoundFX.setMicActive(false);
         evaluateSpoken(finalTxt, alts);
       },
       onError: (errCode) => {
+        if (window.SoundFX.setMicActive) window.SoundFX.setMicActive(false);
         state.listening = false;
         state.mascotMood = "oops";
         let msg = "ไม่ได้ยินเสียงพูด ลองกดปุ่มไมค์แล้วพูดใกล้ไมค์อีกครั้งนะ";
@@ -312,6 +316,7 @@
         render();
       },
       onEnd: (lastText) => {
+        if (window.SoundFX.setMicActive) window.SoundFX.setMicActive(false);
         if (!gotFinal) {
           if (lastText && lastText.trim()) {
             evaluateSpoken(lastText.trim(), [lastText.trim()]);
@@ -325,6 +330,7 @@
     });
 
     if (!ok) {
+      if (window.SoundFX.setMicActive) window.SoundFX.setMicActive(false);
       state.listening = false;
       state.showSelfRec = true;
       render();
@@ -334,6 +340,8 @@
   function renderTopBar() {
     const p = state.player;
     const sfxOn = window.SoundFX.isEnabled();
+    const bgmOn = window.SoundFX.isBgmEnabled ? window.SoundFX.isBgmEnabled() : false;
+    const bgmInfo = window.SoundFX.getBgmTrackInfo ? window.SoundFX.getBgmTrackInfo() : { index: 1, total: 5, name: "" };
     return `
       <header class="top-bar">
         <button class="brand-btn" data-action="go-home" type="button">
@@ -352,6 +360,10 @@
                 </button>`
               : ""
           }
+          <button class="btn btn-sm ${bgmOn ? "btn-mint" : ""}" data-action="toggle-bgm" type="button" title="${escapeHtml(bgmInfo.name)}">
+            ${bgmOn ? `🎵 เพลง ${bgmInfo.index}/${bgmInfo.total}` : "🎵 ปิดเพลง"}
+          </button>
+          ${bgmOn ? `<button class="btn btn-sm btn-sky" data-action="next-bgm" type="button" title="เปลี่ยนเพลงถัดไป (สุ่ม 5 เพลงไม่ซ้ำ)">⏭️</button>` : ""}
           <button class="btn btn-sm ${state.linkCopied ? "btn-mint" : "btn-lavender"}" data-action="copy-chrome-link" type="button" title="ก๊อปปี้ลิงก์เพื่อนำไปเปิดใน Google Chrome">
             ${state.linkCopied ? "✅ ก๊อปปี้ลิงก์แล้ว!" : "📋 ก๊อปปี้ลิงก์เปิด Chrome"}
           </button>
@@ -1053,6 +1065,12 @@
       render();
     } else if (action === "toggle-sfx") {
       window.SoundFX.toggle();
+      render();
+    } else if (action === "toggle-bgm") {
+      if (window.SoundFX.toggleBgm) window.SoundFX.toggleBgm();
+      render();
+    } else if (action === "next-bgm") {
+      if (window.SoundFX.nextBgmTrack) window.SoundFX.nextBgmTrack();
       render();
     } else if (action === "copy-chrome-link") {
       copyAppLink();
