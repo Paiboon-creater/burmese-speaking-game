@@ -597,16 +597,6 @@
             ${isFlashcards ? "กำลังเปิดอยู่" : "ฝึกก่อนอ่านประโยค"}
           </span>
         </button>
-        <a
-          href="./ethnic-match.html"
-          class="btn btn-mint"
-          style="width:100%; justify-content:space-between; border-width:3px; margin-top:8px; text-decoration:none;"
-        >
-          <span>🧩 เกมส์จับคู่ 8 ชนเผ่าพม่า (ทายจากภาพชุดประจำเผ่า)</span>
-          <span style="font-size:11.5px; font-weight:900; background:#ffffff; padding:2px 9px; border-radius:999px; border:1.5px solid #0f172a;">
-            เล่นเลย!
-          </span>
-        </a>
         ${
           allLessons.length > 0
             ? `
