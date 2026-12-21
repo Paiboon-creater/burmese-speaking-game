@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>🧩 เกมส์จับคู่ 8 ชนเผ่าพม่า — မြန်မာတိုင်းရင်းသား (၈) မျိုး</title>
+  <meta name="description" content="เกมส์จับคู่ภาพชุดประจำชาติ 8 ชนเผ่าหลักของพม่า พร้อมเสียงอ่านภาษาพม่าแท้ คำอ่านไทย และจุดสังเกตเครื่องแต่งกาย" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@500;700;800&family=Prompt:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-1: #fff9eb;
+      --bg-2: #fef3c7;
+      --ink: #1e293b;
+      --muted: #475569;
+      --gold: #f59e0b;
+      --gold-deep: #b45309;
+      --emerald: #10b981;
+      --emerald-deep: #047857;
+      --rose: #ef4444;
+      --rose-deep: #b91c1c;
+      --sky: #0ea5e9;
+      --violet: #7c3aed;
+      --card: #ffffff;
+      --portrait-bg: #fffdf5;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: "Prompt", "Noto Sans Myanmar", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(251, 191, 36, 0.25), transparent 36%),
+        radial-gradient(circle at 88% 16%, rgba(16, 185, 129, 0.16), transparent 38%),
+        radial-gradient(circle at 50% 92%, rgba(244, 114, 182, 0.15), transparent 42%),
+        linear-gradient(160deg, #fffdf7 0%, #fef6e4 52%, #fdf2f8 100%);
+      overflow-x: hidden;
+    }
+
+    .mm {
+      font-family: "Noto Sans Myanmar", "Prompt", sans-serif;
+      line-height: 1.55;
+    }
+
+    .app {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 10px 12px 26px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Top utility bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--ink);
+      background: #ffffff;
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+      text-decoration: none;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+    }
+
+    .pill-btn:hover { transform: translateY(-1px); }
+    .pill-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+    .pill-btn.active { background: #fde047; }
+    .pill-btn.mint { background: #a7f3d0; }
+    .pill-btn.sky { background: #bae6fd; }
+    .pill-btn.pink { background: #fbcfe8; }
+    .pill-btn.amber { background: #fde68a; }
+    .pill-btn.muted { background: #e2e8f0; color: #64748b; }
+
+    .audio-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Hero header */
+    .hero {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 12px 16px;
+      box-shadow: 0 5px 0 var(--ink);
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(19px, 4.4vw, 26px);
+      font-weight: 900;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      line-height: 1.3;
+    }
+
+    .hero-sub {
+      margin: 4px 0 0;
+      font-size: clamp(14px, 3.2vw, 17px);
+      font-weight: 700;
+      color: #92400e;
+    }
+
+    /* Mode tabs */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .mode-tab {
+      font-family: inherit;
+      font-weight: 800;
+      font-size: clamp(12.5px, 3vw, 15px);
+      padding: 10px 8px;
+      border-radius: 16px;
+      border: 2.5px solid var(--ink);
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-align: center;
+    }
+
+    .mode-tab:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+    .mode-tab.active {
+      background: linear-gradient(135deg, #fde047, #fbbf24);
+      color: #0f172a;
+    }
+
+    /* Sub-controls & HUD */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #ffffff;
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 8px 12px;
+      box-shadow: 0 3px 0 var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .stat-badge {
+      background: #f1f5f9;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 3px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-badge.good { background: #d1fae5; color: #065f46; }
+    .stat-badge.round { background: #fef08a; color: #854d0e; }
+    .stat-badge.warn { background: #fee2e2; color: #991b1b; }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Live feedback / clue strip */
+    .clue-banner {
+      background: #ecfdf5;
+      border: 2.5px solid #059669;
+      border-radius: 14px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #065f46;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      animation: popIn 0.22s ease;
+    }
+
+    .clue-banner.info {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1e40af;
+    }
+
+    .clue-banner.error {
+      background: #fef2f2;
+      border-color: #dc2626;
+      color: #991b1b;
+    }
+
+    /* Matching Board */
+    .match-board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .match-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .col-heading {
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+      background: #1e293b;
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 5px 10px;
+      letter-spacing: 0.2px;
+    }
+
+    .match-card {
+      position: relative;
+      background: var(--card);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      user-select: none;
+    }
+
+    .match-card:hover:not(.matched) {
+      transform: translateY(-2px);
+    }
+
+    .match-card.selected {
+      border-color: #d97706;
+      background: #fef9c3;
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.55), 0 4px 0 #b45309;
+      transform: scale(1.02);
+    }
+
+    .match-card.matched {
+      border-color: #059669;
+      background: #d1fae5;
+      box-shadow: 0 3px 0 #047857;
+      cursor: default;
+      opacity: 0.92;
+    }
+
+    .match-card.wrong {
+      border-color: #dc2626;
+      background: #fee2e2;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35), 0 4px 0 #b91c1c;
+      animation: shake 0.42s ease;
+    }
+
+    /* Photo card */
+    .photo-card {
+      background: var(--portrait-bg);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 142px;
+    }
+
+    .photo-card.compact {
+      min-height: 112px;
+      padding: 6px;
+    }
+
+    .photo-card img {
+      width: 100%;
+      max-width: 155px;
+      height: 122px;
+      object-fit: contain;
+      display: block;
+      border-radius: 10px;
+      pointer-events: none;
+    }
+
+    .photo-card.compact img {
+      height: 94px;
+      max-width: 120px;
+    }
+
+    .photo-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-size: 11px;
+      font-weight: 900;
+      background: #1e293b;
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .matched-stamp {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      background: #059669;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Name card (Right column) */
+    .name-card {
+      padding: 10px 12px;
+      min-height: 142px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+    }
+
+    .name-card.compact {
+      min-height: 112px;
+      padding: 8px 10px;
+    }
+
+    .name-mm {
+      font-size: clamp(20px, 4.6vw, 25px);
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .name-pron {
+      font-size: clamp(14px, 3.3vw, 16px);
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #dbeafe;
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .name-th {
+      font-size: clamp(17px, 4vw, 21px);
+      font-weight: 800;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    .speak-mini {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--ink);
+      z-index: 2;
+    }
+
+    .speak-mini:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--ink); }
+
+    /* Round transition banner */
+    .round-next-box {
+      margin-top: 12px;
+      background: linear-gradient(135deg, #d1fae5, #fef08a);
+      border: 3px solid var(--ink);
+      border-radius: 20px;
+      padding: 14px 16px;
+      box-shadow: 0 5px 0 var(--ink);
+      text-align: center;
+      animation: popIn 0.28s ease;
+    }
+
+    /* Quiz mode */
+    .quiz-stage {
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 24px;
+      padding: 14px;
+      box-shadow: 0 6px 0 var(--ink);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .quiz-photo-wrap {
+      background: var(--portrait-bg);
+      border: 2.5px dashed #d97706;
+      border-radius: 18px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .quiz-photo-wrap img {
+      width: 100%;
+      max-width: 240px;
+      height: clamp(165px, 28vh, 235px);
+      object-fit: contain;
+      display: block;
+    }
+
+    .quiz-prompt {
+      font-size: clamp(15px, 3.6vw, 18px);
+      font-weight: 800;
+      color: #92400e;
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    .quiz-choices {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .quiz-choice {
+      font-family: inherit;
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 11px 10px;
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.12s ease, background 0.15s ease;
+      text-align: center;
+    }
+
+    .quiz-choice:hover:not(:disabled) { background: #fefce8; transform: translateY(-2px); }
+    .quiz-choice:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+    .quiz-choice:disabled { cursor: default; }
+
+    .quiz-choice.correct-choice {
+      background: #bbf7d0;
+      border-color: #059669;
+      box-shadow: 0 4px 0 #047857;
+    }
+
+    .quiz-choice.wrong-choice {
+      background: #fecaca;
+      border-color: #dc2626;
+      box-shadow: 0 4px 0 #b91c1c;
+    }
+
+    /* Center feedback overlay (fits inside single screen, zero scrolling!) */
+    .quiz-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .quiz-overlay-card {
+      width: 100%;
+      max-width: 430px;
+      background: #ffffff;
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      padding: 20px 18px;
+      box-shadow: 0 8px 0 var(--ink);
+      text-align: center;
+      animation: bouncePop 0.32s cubic-bezier(0.22, 1.28, 0.36, 1);
+    }
+
+    .big-check-circle {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      font-weight: 900;
+      color: #ffffff;
+      border: 4px solid var(--ink);
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .big-check-circle.ok { background: linear-gradient(135deg, #22c55e, #10b981); }
+    .big-check-circle.no { background: linear-gradient(135deg, #f87171, #ef4444); }
+
+    .mascot-bubble {
+      font-size: 36px;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .clue-pill-box {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #78350f;
+      line-height: 1.5;
+      margin: 10px 0 14px;
+      text-align: left;
+    }
+
+    /* Study Guide Grid */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 12px;
+    }
+
+    .guide-card {
+      background: #ffffff;
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 12px;
+      box-shadow: 0 5px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guide-img-box {
+      background: var(--portrait-bg);
+      border: 2px solid #fde68a;
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .guide-img-box img {
+      width: 100%;
+      max-width: 190px;
+      height: 155px;
+      object-fit: contain;
+    }
+
+    .guide-num {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 900;
+      border-radius: 999px;
+      padding: 2px 9px;
+    }
+
+    .guide-clue {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+      line-height: 1.5;
+      flex: 1;
+    }
+
+    /* Result Modal / Card */
+    .result-card {
+      background: linear-gradient(155deg, #ffffff 0%, #fffbeb 100%);
+      border: 3.5px solid var(--ink);
+      border-radius: 26px;
+      padding: 22px 18px;
+      box-shadow: 0 7px 0 var(--ink);
+      text-align: center;
+      animation: popIn 0.3s ease;
+    }
+
+    .result-score {
+      font-size: clamp(40px, 9vw, 56px);
+      font-weight: 900;
+      color: #059669;
+      line-height: 1.05;
+      margin: 6px 0;
+    }
+
+    .result-bar {
+      font-size: 22px;
+      letter-spacing: 3px;
+      margin: 10px 0 14px;
+      word-break: break-all;
+    }
+
+    .action-btn {
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 15px;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 11px 18px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--ink);
+      color: var(--ink);
+      background: #fde047;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.12s ease;
+    }
+
+    .action-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+    .action-btn.green { background: #6ee7b7; }
+    .action-btn.sky { background: #7dd3fc; }
+    .action-btn.pink { background: #f9a8d4; }
+    .action-btn.white { background: #ffffff; }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 12px;
+    }
+
+    #fireworksCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+      display: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 800;
+      z-index: 80;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes bouncePop {
+      0% { opacity: 0; transform: scale(0.76); }
+      70% { opacity: 1; transform: scale(1.04); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @media (max-width: 560px) {
+      .app { padding: 8px 8px 22px; }
+      .match-board { gap: 8px; }
+      .match-col { gap: 8px; }
+      .photo-card { min-height: 124px; padding: 6px; }
+      .photo-card img { height: 104px; }
+      .name-card { min-height: 124px; padding: 8px 8px; }
+      .speak-mini { width: 30px; height: 30px; font-size: 13px; top: 5px; right: 5px; }
+      .quiz-choices { gap: 8px; }
+      .quiz-choice { padding: 9px 7px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fireworksCanvas"></canvas>
+  <div id="toast" class="toast"></div>
+
+  <div class="app">
+    <!-- Top bar -->
+    <div class="topbar">
+      <a href="./index.html" class="pill-btn sky">← 🚀 ฝึกพูดพม่า</a>
+      <div class="audio-group">
+        <button type="button" id="btnSfx" class="pill-btn mint" onclick="toggleSfx()">🔊 เอฟเฟกต์</button>
+        <button type="button" id="btnBgm" class="pill-btn amber" onclick="toggleBgm()">🎵 เพลง 1/5</button>
+        <button type="button" id="btnNextBgm" class="pill-btn" onclick="nextBgm()" title="เปลี่ยนเพลง">⏭️</button>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="hero">
+      <h1 class="hero-title">
+        <span>🧩 เกมส์จับคู่ 8 ชนเผ่าพม่า</span>
+        <span class="mm" style="color:#b45309;">မြန်မာတိုင်းရင်းသား (၈) မျိုး</span>
+      </h1>
+      <p class="hero-sub">ดูชุดประจำชาติแล้วจับคู่ให้ถูกว่าคือชนเผ่าไหน พร้อมฟังเสียงพม่าแท้!</p>
+    </div>
+
+    <!-- 3 Mode Tabs -->
+    <div class="mode-tabs">
+      <button type="button" class="mode-tab active" id="tab-match" onclick="switchMode('match')">🧩 จับคู่ภาพ</button>
+      <button type="button" class="mode-tab" id="tab-quiz" onclick="switchMode('quiz')">🎯 ทาย 4 ตัวเลือก</button>
+      <button type="button" class="mode-tab" id="tab-guide" onclick="switchMode('guide')">📖 คู่มือ 8 เผ่า</button>
+    </div>
+
+    <!-- Main Dynamic View -->
+    <div id="mainView"></div>
+  </div>
+
+  <!-- Center Overlay for Quiz Feedback -->
+  <div id="quizOverlayHost"></div>
+
+  <script src="./js/sound.js"></script>
+  <script>
+    const ETHNIC_GROUPS = [
+      {
+        id: "kachin",
+        img: "./assets/ethnic/kachin.png",
+        mm: "ကချင်",
+        pron: "กะ-ฉิ่น",
+        th: "คะฉิ่น (กะฉิ่น)",
+        shortTh: "คะฉิ่น",
+        color: "#dc2626",
+        clue: "หญิงใส่เสื้อกำมะหยี่สีดำประดับเหรียญเงินเรียงแถว ผ้าโพกศีรษะลายทอ — ชายใส่เสื้อดำ ผ้าโพกขาว สะพายย่าม"
+      },
+      {
+        id: "kayah",
+        img: "./assets/ethnic/kayah.png",
+        mm: "ကယား",
+        pron: "กะ-ยา",
+        th: "คะยา (กะยา)",
+        shortTh: "คะยา",
+        color: "#e11d48",
+        clue: "หญิงใส่ชุดสีแดงสด คลุมไหล่ลายทางแดง ผ้าโพกหัวขาว — ชายผ้าโพกแดง เสื้อขาว สะพายย่ามแดง คาดเอวแดง"
+      },
+      {
+        id: "kayin",
+        img: "./assets/ethnic/kayin.png",
+        mm: "ကရင်",
+        pron: "กะ-หยิ่น",
+        th: "กะเหรี่ยง",
+        shortTh: "กะเหรี่ยง",
+        color: "#db2777",
+        clue: "หญิงใส่เสื้อทรงกระบอกสีขาวคอวีคาดลายทอสีแดง — ชายใส่เสื้อทอลายทางตั้งแดง-ขาว นุ่งโสร่งลายตาราง"
+      },
+      {
+        id: "chin",
+        img: "./assets/ethnic/chin.png",
+        mm: "ချင်း",
+        pron: "ชิน",
+        th: "ชิน",
+        shortTh: "ชิน",
+        color: "#7c3aed",
+        clue: "หญิงใส่ผ้าทอลายเรขาคณิตสีดำ-แดง ผ้าคาดหัวลายตารางแดง — ชายใส่เสื้อทอลายทางสีเข้มกับกางเกงขายาวและย่าม"
+      },
+      {
+        id: "bamar",
+        img: "./assets/ethnic/bamar.png",
+        mm: "ဗမာ",
+        pron: "บะ-หม่า",
+        th: "พม่า (บะหม่า)",
+        shortTh: "พม่า",
+        color: "#d97706",
+        clue: "หญิงใส่เสื้อแขนยาวสีเหลืองอ่อน ผ้าซิ่นลายดอกสีชมพู ทัดดอกไม้ขาว — ชายใส่เสื้อไทปง-ผ้าโพกสีครีม นุ่งโสร่งน้ำตาล"
+      },
+      {
+        id: "mon",
+        img: "./assets/ethnic/mon.png",
+        mm: "မွန်",
+        pron: "หมุ่น",
+        th: "มอญ",
+        shortTh: "มอญ",
+        color: "#b91c1c",
+        clue: "หญิงใส่เสื้อขาวพาดสไบสีแดงสด คู่ผ้าซิ่นแดง — ชายใส่เสื้อขาว ผ้าโพกลายตารางแดง นุ่งโสร่งลายตารางแดง"
+      },
+      {
+        id: "rakhine",
+        img: "./assets/ethnic/rakhine.png",
+        mm: "ရခိုင်",
+        pron: "ยะ-ไข่",
+        th: "ยะไข่",
+        shortTh: "ยะไข่",
+        color: "#0d9488",
+        clue: "หญิงใส่เสื้อสีครีมพาดสไบสีเขียวอมฟ้า คู่ผ้าซิ่นสีเขียวอมฟ้า — ชายใส่เสื้อไทปง-ผ้าโพกขาว นุ่งโสร่งน้ำตาล"
+      },
+      {
+        id: "shan",
+        img: "./assets/ethnic/shan.png",
+        mm: "ရှမ်း",
+        pron: "ชาน",
+        th: "ไทใหญ่ (ฉาน)",
+        shortTh: "ไทใหญ่ (ฉาน)",
+        color: "#ca8a04",
+        clue: "หญิงใส่เสื้อป้ายสีครีม ผ้าซิ่นพาสเทล ผ้าโพกศีรษะลายทางหลากสี — ชายสวมหมวกงอบสาน ใส่เสื้อและกางเกงเป้าหย่อนสีครีม"
+      }
+    ];
+
+    const GROUP_NAME = "ฝึกภาษาพม่า–ไทย ใช้พูดจริงทุกวัน";
+    const GROUP_URL = "https://www.facebook.com/share/g/1FkEMaUR8n/";
+
+    const state = {
+      mode: "match", // "match" | "quiz" | "guide"
+      // Matching mode state
+      matchSize: 4, // 4 (2 rounds of 4) or 8 (all 8 at once)
+      hideThai: false,
+      matchDeck: [],
+      matchRound: 0, // 0 or 1 when matchSize=4
+      leftCards: [],
+      rightCards: [],
+      selectedLeft: null,
+      selectedRight: null,
+      matchedIds: new Set(),
+      wrongPair: null,
+      matchMistakes: 0,
+      matchFirstTryResults: [], // array of booleans per matched pair
+      hadMistakeOnPair: new Set(),
+      matchStartMs: 0,
+      matchFinished: false,
+      clueMessage: { type: "info", text: "👆 แตะภาพชุดประจำเผ่าด้านซ้าย แล้วแตะชื่อชนเผ่าด้านขวาให้ตรงกันเลยครับ (หรือแตะขวาก่อนก็ได้!)" },
+      // Quiz mode state
+      quizDeck: [],
+      quizIdx: 0,
+      quizChoices: [],
+      quizScore: 0,
+      quizResults: [],
+      quizAnswered: false,
+      quizPickedId: null,
+      quizFinished: false,
+      quizOverlay: null
+    };
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    /* Audio bar helpers */
+    function updateAudioButtons() {
+      const sfxBtn = document.getElementById("btnSfx");
+      const bgmBtn = document.getElementById("btnBgm");
+      if (!window.SoundFX) return;
+      const sfxOn = window.SoundFX.isEnabled();
+      const bgmOn = window.SoundFX.isBgmEnabled();
+      const info = window.SoundFX.getBgmTrackInfo();
+      if (sfxBtn) {
+        sfxBtn.textContent = sfxOn ? "🔊 เสียง" : "🔇 ปิดเสียง";
+        sfxBtn.className = "pill-btn " + (sfxOn ? "mint" : "muted");
+      }
+      if (bgmBtn) {
+        bgmBtn.textContent = bgmOn ? `🎵 เพลง ${info.index}/${info.total}` : "🔇 ปิดเพลง";
+        bgmBtn.className = "pill-btn " + (bgmOn ? "amber" : "muted");
+        bgmBtn.title = info.name;
+      }
+    }
+
+    function toggleSfx() {
+      if (!window.SoundFX) return;
+      window.SoundFX.toggle();
+      updateAudioButtons();
+    }
+
+    function toggleBgm() {
+      if (!window.SoundFX) return;
+      window.SoundFX.toggleBgm();
+      updateAudioButtons();
+    }
+
+    function nextBgm() {
+      if (!window.SoundFX) return;
+      const info = window.SoundFX.nextBgmTrack();
+      updateAudioButtons();
+      showToast(`🎵 เปลี่ยนเพลง: ${info.name}`);
+    }
+
+    function speakItem(mm, rate, ev) {
+      if (ev) ev.stopPropagation();
+      if (window.SoundFX) {
+        window.SoundFX.ensureBgm();
+        window.SoundFX.speakBurmese(mm, rate || 1.0);
+      }
+    }
+
+    /* Fireworks canvas animation (perfect score only) */
+    let fwAnimId = null;
+    let fwStopTimer = null;
+    function startFireworks() {
+      const canvas = document.getElementById("fireworksCanvas");
+      if (!canvas) return;
+      stopFireworks();
+      canvas.style.display = "block";
+      const ctx = canvas.getContext("2d");
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+      window.addEventListener("resize", resize);
+
+      const colors = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#facc15"];
+      const particles = [];
+
+      function burst(x, y) {
+        const count = 42;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+          const speed = 2.4 + Math.random() * 5.2;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+            decay: 0.013 + Math.random() * 0.012,
+            size: 2.5 + Math.random() * 3.5,
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+      }
+
+      let frame = 0;
+      burst(canvas.width * 0.28, canvas.height * 0.3);
+      burst(canvas.width * 0.72, canvas.height * 0.28);
+
+      function loop() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (frame % 26 === 0 && frame < 190) {
+          burst(
+            canvas.width * (0.18 + Math.random() * 0.64),
+            canvas.height * (0.16 + Math.random() * 0.42)
+          );
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.075;
+          p.vx *= 0.985;
+          p.life -= p.decay;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (particles.length > 0 || frame < 190) {
+          fwAnimId = requestAnimationFrame(loop);
+        } else {
+          canvas.style.display = "none";
+          window.removeEventListener("resize", resize);
+        }
+      }
+      fwAnimId = requestAnimationFrame(loop);
+      fwStopTimer = setTimeout(() => {
+        stopFireworks();
+        window.removeEventListener("resize", resize);
+      }, 6000);
+    }
+
+    function stopFireworks() {
+      if (fwAnimId) {
+        cancelAnimationFrame(fwAnimId);
+        fwAnimId = null;
+      }
+      if (fwStopTimer) {
+        clearTimeout(fwStopTimer);
+        fwStopTimer = null;
+      }
+      const canvas = document.getElementById("fireworksCanvas");
+      if (canvas) {
+        canvas.style.display = "none";
+        const ctx = canvas.getContext("2d");
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    /* Mode Switching */
+    function switchMode(mode) {
+      stopFireworks();
+      state.mode = mode;
+      state.quizOverlay = null;
+      document.getElementById("quizOverlayHost").innerHTML = "";
+      ["match", "quiz", "guide"].forEach((m) => {
+        const el = document.getElementById("tab-" + m);
+        if (el) el.classList.toggle("active", m === mode);
+      });
+      if (window.SoundFX) window.SoundFX.pop();
+      if (mode === "match") {
+        initMatchGame(state.matchSize);
+      } else if (mode === "quiz") {
+        initQuizGame();
+      } else {
+        render();
+      }
+    }
+
+    /* ===================== MODE 1: MATCHING GAME ===================== */
+    function initMatchGame(size) {
+      stopFireworks();
+      state.matchSize = size || state.matchSize || 4;
+      state.matchDeck = shuffle(ETHNIC_GROUPS);
+      state.matchRound = 0;
+      state.matchMistakes = 0;
+      state.matchFirstTryResults = [];
+      state.hadMistakeOnPair = new Set();
+      state.matchStartMs = Date.now();
+      state.matchFinished = false;
+      loadMatchRound(0);
+    }
+
+    function loadMatchRound(roundIdx) {
+      state.matchRound = roundIdx;
+      const start = roundIdx * state.matchSize;
+      const slice = state.matchDeck.slice(start, start + state.matchSize);
+      state.leftCards = shuffle(slice);
+      state.rightCards = shuffle(slice);
+      state.selectedLeft = null;
+      state.selectedRight = null;
+      state.matchedIds = new Set();
+      state.wrongPair = null;
+      state.clueMessage = {
+        type: "info",
+        text:
+          state.matchSize === 4
+            ? `🧩 รอบที่ ${roundIdx + 1}/2 — แตะภาพชุดประจำเผ่า แล้วแตะชื่อชนเผ่าให้ตรงกันครบ 4 คู่!`
+            : "🧩 ท้าทายครบ 8 คู่รวดเดียว! แตะภาพชุดประจำเผ่า แล้วแตะชื่อชนเผ่าให้ตรงกัน"
+      };
+      render();
+    }
+
+    function setMatchSize(size) {
+      if (window.SoundFX) window.SoundFX.pop();
+      initMatchGame(size);
+    }
+
+    function toggleHideThai() {
+      state.hideThai = !state.hideThai;
+      if (window.SoundFX) window.SoundFX.pop();
+      render();
+    }
+
+    function selectLeftCard(id) {
+      if (state.matchedIds.has(id) || state.wrongPair) return;
+      if (window.SoundFX) {
+        window.SoundFX.ensureBgm();
+        window.SoundFX.pop();
+      }
+      state.selectedLeft = state.selectedLeft === id ? null : id;
+      if (state.selectedLeft && state.selectedRight) {
+        checkMatchPair();
+      } else {
+        render();
+      }
+    }
+
+    function selectRightCard(id) {
+      if (state.matchedIds.has(id) || state.wrongPair) return;
+      if (window.SoundFX) {
+        window.SoundFX.ensureBgm();
+        window.SoundFX.pop();
+      }
+      state.selectedRight = state.selectedRight === id ? null : id;
+      if (state.selectedLeft && state.selectedRight) {
+        checkMatchPair();
+      } else {
+        render();
+      }
+    }
+
+    function checkMatchPair() {
+      const leftId = state.selectedLeft;
+      const rightId = state.selectedRight;
+      if (leftId === rightId) {
+        const item = ETHNIC_GROUPS.find((g) => g.id === leftId);
+        state.matchedIds.add(leftId);
+        state.selectedLeft = null;
+        state.selectedRight = null;
+        state.matchFirstTryResults.push(!state.hadMistakeOnPair.has(leftId));
+        if (window.SoundFX) {
+          window.SoundFX.correct();
+          if (item) {
+            setTimeout(() => window.SoundFX.speakBurmese(item.mm, 1.0), 220);
+          }
+        }
+        state.clueMessage = {
+          type: "ok",
+          text: `✅ ถูกต้อง! ${item.mm} (${item.pron}) = ${item.th} — ${item.clue}`
+        };
+
+        const roundComplete = state.matchedIds.size === state.leftCards.length;
+        const totalRounds = state.matchSize === 4 ? 2 : 1;
+        if (roundComplete && state.matchRound + 1 >= totalRounds) {
+          state.matchFinished = true;
+          if (window.SoundFX) setTimeout(() => window.SoundFX.fanfare(), 350);
+          if (state.matchMistakes === 0) {
+            setTimeout(() => startFireworks(), 400);
+          }
+        }
+        render();
+      } else {
+        state.matchMistakes++;
+        state.hadMistakeOnPair.add(leftId);
+        state.wrongPair = { leftId, rightId };
+        if (window.SoundFX) window.SoundFX.tryAgain();
+        state.clueMessage = {
+          type: "error",
+          text: "❌ ยังไม่ตรงคู่ครับ ลองสังเกตสีเสื้อ ผ้าโพกศีรษะ หรือสไบ แล้วจับคู่ใหม่อีกทีนะ!"
+        };
+        render();
+        setTimeout(() => {
+          state.wrongPair = null;
+          state.selectedLeft = null;
+          state.selectedRight = null;
+          render();
+        }, 560);
+      }
+    }
+
+    function nextMatchRound() {
+      if (window.SoundFX) window.SoundFX.pop();
+      loadMatchRound(state.matchRound + 1);
+    }
+
+    /* ===================== MODE 2: 4-CHOICE QUIZ ===================== */
+    function initQuizGame() {
+      stopFireworks();
+      state.quizDeck = shuffle(ETHNIC_GROUPS);
+      state.quizIdx = 0;
+      state.quizScore = 0;
+      state.quizResults = [];
+      state.quizFinished = false;
+      state.quizOverlay = null;
+      document.getElementById("quizOverlayHost").innerHTML = "";
+      prepareQuizQuestion();
+    }
+
+    function prepareQuizQuestion() {
+      const target = state.quizDeck[state.quizIdx];
+      const others = shuffle(ETHNIC_GROUPS.filter((g) => g.id !== target.id)).slice(0, 3);
+      state.quizChoices = shuffle([target, ...others]);
+      state.quizAnswered = false;
+      state.quizPickedId = null;
+      render();
+    }
+
+    function answerQuiz(pickedId) {
+      if (state.quizAnswered) return;
+      const target = state.quizDeck[state.quizIdx];
+      const isCorrect = pickedId === target.id;
+      state.quizAnswered = true;
+      state.quizPickedId = pickedId;
+      if (isCorrect) state.quizScore++;
+      state.quizResults.push(isCorrect);
+
+      if (window.SoundFX) {
+        window.SoundFX.ensureBgm();
+        if (isCorrect) {
+          window.SoundFX.correct();
+        } else {
+          window.SoundFX.tryAgain();
+        }
+        setTimeout(() => window.SoundFX.speakBurmese(target.mm, 1.0), 220);
+      }
+
+      state.quizOverlay = { isCorrect, target };
+      render();
+      renderQuizOverlay();
+    }
+
+    function nextQuizQuestion() {
+      state.quizOverlay = null;
+      document.getElementById("quizOverlayHost").innerHTML = "";
+      if (window.SoundFX) window.SoundFX.pop();
+      if (state.quizIdx + 1 >= state.quizDeck.length) {
+        state.quizFinished = true;
+        if (window.SoundFX) window.SoundFX.fanfare();
+        if (state.quizScore === state.quizDeck.length) {
+          setTimeout(() => startFireworks(), 250);
+        }
+        render();
+      } else {
+        state.quizIdx++;
+        prepareQuizQuestion();
+      }
+    }
+
+    function renderQuizOverlay() {
+      const host = document.getElementById("quizOverlayHost");
+      if (!host) return;
+      const ov = state.quizOverlay;
+      if (!ov) {
+        host.innerHTML = "";
+        return;
+      }
+      const { isCorrect, target } = ov;
+      const isLast = state.quizIdx + 1 >= state.quizDeck.length;
+      const cuteCheers = ["🥳🎉", "🌟👏", "🎊😊", "🏆✨"];
+      const mascot = isCorrect ? cuteCheers[state.quizIdx % cuteCheers.length] : "💪😊";
+
+      host.innerHTML = `
+        <div class="quiz-overlay" onclick="nextQuizQuestion()">
+          <div class="quiz-overlay-card" onclick="event.stopPropagation()">
+            <div class="mascot-bubble">${mascot}</div>
+            <div class="big-check-circle ${isCorrect ? "ok" : "no"}">${isCorrect ? "✓" : "✕"}</div>
+            <div style="font-size:21px; font-weight:900; color:${isCorrect ? "#047857" : "#b91c1c"};">
+              ${isCorrect ? "เก่งมาก! ตอบถูกต้อง!" : "ยังไม่ถูกนะ ลองจำเผ่านี้ไว้!"}
+            </div>
+            <div style="margin-top:8px; display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">
+              <span class="mm" style="font-size:26px; font-weight:800; color:#0f172a;">${escapeHtml(target.mm)}</span>
+              <span style="font-size:16px; font-weight:800; color:#1d4ed8; background:#dbeafe; padding:2px 10px; border-radius:999px;">
+                ${escapeHtml(target.pron)}
+              </span>
+              <span style="font-size:21px; font-weight:900; color:#0f172a;">= ${escapeHtml(target.th)}</span>
+            </div>
+            <div style="margin-top:8px;">
+              <button type="button" class="pill-btn sky" onclick="speakItem('${escapeHtml(target.mm)}', 1.0, event)">🔊 ฟังเสียงพม่า</button>
+              <button type="button" class="pill-btn amber" onclick="speakItem('${escapeHtml(target.mm)}', 0.75, event)">🐢 ฟังช้าๆ</button>
+            </div>
+            <div class="clue-pill-box">
+              💡 <strong>จุดสังเกตชุดประจำเผ่า:</strong> ${escapeHtml(target.clue)}
+            </div>
+            <button type="button" class="action-btn ${isCorrect ? "green" : ""}" style="width:100%;" onclick="nextQuizQuestion()">
+              ${isLast ? "🏆 ดูสรุปคะแนนทั้งหมด" : "➡️ ข้อต่อไป"}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ===================== COPY SCORE TO GROUP ===================== */
+    function copyScoreForGroup(sourceMode) {
+      const shareUrl =
+        window.location.protocol === "http:" || window.location.protocol === "https:"
+          ? window.location.href
+          : "https://burmese-speaking-game.vercel.app/ethnic-match";
+
+      let text = "";
+      if (sourceMode === "match") {
+        const cleanCount = state.matchFirstTryResults.filter(Boolean).length;
+        const bar = state.matchFirstTryResults.map((ok) => (ok ? "✅" : "🟨")).join("");
+        const sec = Math.max(1, Math.round((Date.now() - state.matchStartMs) / 1000));
+        const stars = state.matchMistakes === 0 ? "⭐⭐⭐ แม่นเป๊ะ 100%!" : state.matchMistakes <= 2 ? "⭐⭐ เยี่ยมมาก!" : "⭐ ผ่านครบทุกเผ่า!";
+        text =
+          `🧩 เล่นเกมส์จับคู่ 8 ชนเผ่าพม่า (မြန်မာတိုင်းရင်းသား ၈ မျိုး)\n` +
+          `🏆 จับคู่ครบ 8/8 เผ่า! | ถูกตั้งแต่ครั้งแรก ${cleanCount}/8 (พลาด ${state.matchMistakes} ครั้ง)\n` +
+          `⏱️ ใช้เวลา ${sec} วินาที | ${stars}\n` +
+          `${bar}\n` +
+          `ใครจำชุดประจำเผ่าพม่าได้ครบ ลองมาเล่นแข่งกันครับ 👇\n` +
+          `${shareUrl}\n` +
+          `#ฝึกภาษาพม่า #ชนเผ่าพม่า #${GROUP_NAME.replace(/\s+/g, "")}`;
+      } else {
+        const total = state.quizDeck.length;
+        const pct = Math.round((state.quizScore / total) * 100);
+        const bar = state.quizResults.map((ok) => (ok ? "✅" : "❌")).join("");
+        const stars = pct === 100 ? "⭐⭐⭐ เต็ม 100% สุดยอด!" : pct >= 75 ? "⭐⭐ เก่งมาก!" : "⭐ ฝึกอีกนิดจำได้แม่นแน่นอน!";
+        text =
+          `🎯 เล่นเกมส์ทาย 8 ชนเผ่าพม่าจากภาพ (မြန်မာတိုင်းရင်းသား ၈ မျိုး)\n` +
+          `🏆 ได้คะแนน ${state.quizScore}/${total} (${pct}%) — ${stars}\n` +
+          `${bar}\n` +
+          `มาลองทายดูครับว่าจะรู้จักครบทั้ง 8 ชนเผ่าไหม 👇\n` +
+          `${shareUrl}\n` +
+          `#ฝึกภาษาพม่า #ชนเผ่าพม่า`;
+      }
+
+      const done = () => {
+        if (window.SoundFX) window.SoundFX.correct();
+        showToast("📋 ก๊อปคะแนนแล้ว! นำไปวางโพสต์ในกลุ่มได้เลยครับ");
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, onDone) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        onDone();
+      } catch {
+        window.prompt("ก๊อปข้อความด้านล่างไปโพสต์ในกลุ่มครับ:", text);
+      }
+    }
+
+    /* ===================== RENDERERS ===================== */
+    function renderMatchView() {
+      const totalRounds = state.matchSize === 4 ? 2 : 1;
+      const totalMatched = state.matchRound * state.matchSize + state.matchedIds.size;
+
+      if (state.matchFinished) {
+        const cleanCount = state.matchFirstTryResults.filter(Boolean).length;
+        const bar = state.matchFirstTryResults.map((ok) => (ok ? "✅" : "🟨")).join("");
+        const perfect = state.matchMistakes === 0;
+        return `
+          <div class="result-card">
+            <div style="font-size:48px; line-height:1;">${perfect ? "🏆🎉🥳" : "🌟👏😊"}</div>
+            <h2 style="margin:8px 0 4px; font-size:24px; font-weight:900;">
+              ${perfect ? "สุดยอดมาก! จับคู่เป๊ะครบทั้ง 8 ชนเผ่า!" : "เก่งมาก! จับคู่ครบทั้ง 8 ชนเผ่าแล้ว!"}
+            </h2>
+            <div class="mm" style="font-size:18px; font-weight:800; color:#b45309;">
+              တော်လိုက်တာ! တိုင်းရင်းသား (၈) မျိုးလုံး မှန်ပါတယ်
+            </div>
+            <div class="result-score">8 / 8</div>
+            <div style="font-size:14.5px; font-weight:800; color:#334155;">
+              ถูกตั้งแต่ครั้งแรก ${cleanCount}/8 คู่ • กดพลาดทั้งหมด ${state.matchMistakes} ครั้ง
+            </div>
+            <div class="result-bar">${bar}</div>
+
+            <div class="btn-row">
+              <button type="button" class="action-btn green" onclick="copyScoreForGroup('match')">
+                📋 ก๊อปคะแนนไปโพสต์ในกลุ่ม
+              </button>
+              <button type="button" class="action-btn" onclick="initMatchGame(${state.matchSize})">
+                🔄 เล่นจับคู่อีกรอบ
+              </button>
+              <button type="button" class="action-btn sky" onclick="switchMode('quiz')">
+                🎯 ลองโหมดทาย 4 ตัวเลือก
+              </button>
+            </div>
+            <div style="margin-top:12px;">
+              <a href="${GROUP_URL}" target="_blank" rel="noopener" class="pill-btn pink">
+                👥 ไปที่กลุ่ม "${GROUP_NAME}"
+              </a>
+            </div>
+          </div>
+        `;
+      }
+
+      const roundDone = state.matchedIds.size === state.leftCards.length && state.matchRound + 1 < totalRounds;
+      const isCompact = state.matchSize === 8;
+
+      const clueCls =
+        state.clueMessage.type === "ok"
+          ? ""
+          : state.clueMessage.type === "error"
+          ? "error"
+          : "info";
+
+      return `
+        <div class="hud-bar">
+          <div class="hud-stats">
+            <span class="stat-badge round">รอบ ${state.matchRound + 1}/${totalRounds}</span>
+            <span class="stat-badge good">✅ จับคู่แล้ว ${totalMatched}/8</span>
+            <span class="stat-badge ${state.matchMistakes > 0 ? "warn" : ""}">พลาด ${state.matchMistakes}</span>
+          </div>
+          <div class="hud-controls">
+            <button type="button" class="pill-btn ${state.matchSize === 4 ? "active" : ""}" onclick="setMatchSize(4)">4 คู่ × 2 รอบ</button>
+            <button type="button" class="pill-btn ${state.matchSize === 8 ? "active" : ""}" onclick="setMatchSize(8)">8 คู่ทีเดียว</button>
+            <button type="button" class="pill-btn ${state.hideThai ? "pink" : ""}" onclick="toggleHideThai()">
+              ${state.hideThai ? "🙈 ซ่อนชื่อไทยอยู่" : "👁️ แสดงชื่อไทย"}
+            </button>
+            <button type="button" class="pill-btn" onclick="initMatchGame(${state.matchSize})">🔀 สุ่มใหม่</button>
+          </div>
+        </div>
+
+        <div class="clue-banner ${clueCls}">
+          <span>${escapeHtml(state.clueMessage.text)}</span>
+        </div>
+
+        <div class="match-board">
+          <div class="match-col">
+            <div class="col-heading">🖼️ ภาพชุดประจำเผ่า (แตะเลือก)</div>
+            ${state.leftCards
+              .map((item, idx) => {
+                const isMatched = state.matchedIds.has(item.id);
+                const isSelected = state.selectedLeft === item.id;
+                const isWrong = state.wrongPair && state.wrongPair.leftId === item.id;
+                const cls = [
+                  "match-card photo-card",
+                  isCompact ? "compact" : "",
+                  isMatched ? "matched" : "",
+                  isSelected ? "selected" : "",
+                  isWrong ? "wrong" : ""
+                ].join(" ");
+                return `
+                  <div class="${cls}" onclick="selectLeftCard('${item.id}')">
+                    <span class="photo-badge">ภาพ ${idx + 1}</span>
+                    <img src="${item.img}" alt="ชุดประจำชนเผ่าพม่า" loading="eager" />
+                    ${
+                      isMatched
+                        ? `<span class="matched-stamp">✅ ${escapeHtml(item.shortTh)}</span>`
+                        : ""
+                    }
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+
+          <div class="match-col">
+            <div class="col-heading">🏷️ ชื่อชนเผ่า (แตะจับคู่)</div>
+            ${state.rightCards
+              .map((item) => {
+                const isMatched = state.matchedIds.has(item.id);
+                const isSelected = state.selectedRight === item.id;
+                const isWrong = state.wrongPair && state.wrongPair.rightId === item.id;
+                const cls = [
+                  "match-card name-card",
+                  isCompact ? "compact" : "",
+                  isMatched ? "matched" : "",
+                  isSelected ? "selected" : "",
+                  isWrong ? "wrong" : ""
+                ].join(" ");
+                return `
+                  <div class="${cls}" onclick="selectRightCard('${item.id}')">
+                    <button type="button" class="speak-mini" title="ฟังเสียงพม่า" onclick="speakItem('${escapeHtml(item.mm)}', 1.0, event)">🔊</button>
+                    <div class="name-mm mm">${escapeHtml(item.mm)}</div>
+                    <div class="name-pron">🗣️ ${escapeHtml(item.pron)}</div>
+                    ${
+                      !state.hideThai || isMatched
+                        ? `<div class="name-th">${escapeHtml(item.shortTh)}</div>`
+                        : `<div style="font-size:12px; font-weight:700; color:#94a3b8;">(ซ่อนชื่อไทย)</div>`
+                    }
+                    ${isMatched ? `<span class="matched-stamp">✅ จับคู่แล้ว</span>` : ""}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+
+        ${
+          roundDone
+            ? `
+              <div class="round-next-box">
+                <div style="font-size:20px; font-weight:900; color:#065f46; margin-bottom:8px;">
+                  🎉 ผ่านรอบที่ 1 แล้ว! ไปจับคู่อีก 4 ชนเผ่าที่เหลือกันเลย!
+                </div>
+                <button type="button" class="action-btn green" onclick="nextMatchRound()">
+                  ➡️ ไปต่อรอบที่ 2 / 2
+                </button>
+              </div>
+            `
+            : ""
+        }
+      `;
+    }
+
+    function renderQuizView() {
+      if (state.quizFinished) {
+        const total = state.quizDeck.length;
+        const pct = Math.round((state.quizScore / total) * 100);
+        const bar = state.quizResults.map((ok) => (ok ? "✅" : "❌")).join("");
+        const perfect = state.quizScore === total;
+        return `
+          <div class="result-card">
+            <div style="font-size:48px; line-height:1;">${perfect ? "🏆🎉🥳" : pct >= 75 ? "🌟👏😊" : "💪📚😊"}</div>
+            <h2 style="margin:8px 0 4px; font-size:24px; font-weight:900;">
+              ${perfect ? "เก่งระดับเซียน! ทายถูกครบทุกชนเผ่า!" : "จบเกมทาย 8 ชนเผ่าแล้ว!"}
+            </h2>
+            <div class="mm" style="font-size:18px; font-weight:800; color:#b45309;">
+              မြန်မာတိုင်းရင်းသား (၈) မျိုး ဉာဏ်စမ်းပဟေဠိ
+            </div>
+            <div class="result-score">${state.quizScore} / ${total}</div>
+            <div style="font-size:15px; font-weight:800; color:#334155;">ความแม่นยำ ${pct}%</div>
+            <div class="result-bar">${bar}</div>
+            <div class="btn-row">
+              <button type="button" class="action-btn green" onclick="copyScoreForGroup('quiz')">
+                📋 ก๊อปคะแนนไปโพสต์ในกลุ่ม
+              </button>
+              <button type="button" class="action-btn" onclick="initQuizGame()">
+                🔄 เล่นทายใหม่อีกรอบ
+              </button>
+              <button type="button" class="action-btn sky" onclick="switchMode('match')">
+                🧩 กลับไปโหมดจับคู่
+              </button>
+            </div>
+            <div style="margin-top:12px;">
+              <a href="${GROUP_URL}" target="_blank" rel="noopener" class="pill-btn pink">
+                👥 ไปที่กลุ่ม "${GROUP_NAME}"
+              </a>
+            </div>
+          </div>
+        `;
+      }
+
+      const target = state.quizDeck[state.quizIdx];
+      return `
+        <div class="hud-bar">
+          <div class="hud-stats">
+            <span class="stat-badge round">ข้อ ${state.quizIdx + 1} / ${state.quizDeck.length}</span>
+            <span class="stat-badge good">⭐ คะแนน ${state.quizScore}</span>
+          </div>
+          <div class="hud-controls">
+            <button type="button" class="pill-btn ${state.hideThai ? "pink" : ""}" onclick="toggleHideThai()">
+              ${state.hideThai ? "🙈 ซ่อนชื่อไทยอยู่" : "👁️ แสดงชื่อไทย"}
+            </button>
+            <button type="button" class="pill-btn" onclick="initQuizGame()">🔄 เริ่มใหม่</button>
+          </div>
+        </div>
+
+        <div class="quiz-stage">
+          <div class="quiz-photo-wrap">
+            <img src="${target.img}" alt="ทายภาพชนเผ่าพม่า" />
+            <div class="quiz-prompt">ภาพนี้คือชุดประจำชาติของชนเผ่าไหน? <span class="mm">(ဘယ်တိုင်းရင်းသားလဲ)</span></div>
+          </div>
+
+          <div class="quiz-choices">
+            ${state.quizChoices
+              .map((c) => {
+                let extra = "";
+                if (state.quizAnswered) {
+                  if (c.id === target.id) extra = "correct-choice";
+                  else if (c.id === state.quizPickedId) extra = "wrong-choice";
+                }
+                return `
+                  <button type="button" class="quiz-choice ${extra}" ${state.quizAnswered ? "disabled" : ""} onclick="answerQuiz('${c.id}')">
+                    <div class="name-mm mm">${escapeHtml(c.mm)}</div>
+                    <div class="name-pron">🗣️ ${escapeHtml(c.pron)}</div>
+                    ${!state.hideThai ? `<div class="name-th">${escapeHtml(c.shortTh)}</div>` : ""}
+                  </button>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGuideView() {
+      return `
+        <div class="hud-bar">
+          <div class="hud-stats">
+            <span class="stat-badge round">📖 ครบทั้ง 8 ชนเผ่าหลักของพม่า</span>
+            <span style="font-size:13px; color:#475569;">กดปุ่ม 🔊 เพื่อฟังเสียงอ่านภาษาพม่าแท้ได้เลยครับ</span>
+          </div>
+          <div class="hud-controls">
+            <button type="button" class="pill-btn active" onclick="switchMode('match')">🧩 ไปเล่นเกมจับคู่</button>
+          </div>
+        </div>
+
+        <div class="guide-grid">
+          ${ETHNIC_GROUPS.map(
+            (g, i) => `
+              <div class="guide-card">
+                <div class="guide-img-box">
+                  <span class="guide-num">${i + 1} / 8</span>
+                  <img src="${g.img}" alt="${escapeHtml(g.th)}" />
+                </div>
+                <div style="text-align:center;">
+                  <div class="mm" style="font-size:25px; font-weight:800; color:#0f172a;">${escapeHtml(g.mm)}</div>
+                  <div style="margin:3px 0;">
+                    <span class="name-pron">🗣️ ${escapeHtml(g.pron)}</span>
+                  </div>
+                  <div style="font-size:20px; font-weight:900; color:#0f172a;">${escapeHtml(g.th)}</div>
+                </div>
+                <div class="guide-clue">
+                  💡 <strong>จุดสังเกต:</strong> ${escapeHtml(g.clue)}
+                </div>
+                <div style="display:flex; gap:6px; justify-content:center;">
+                  <button type="button" class="pill-btn sky" style="flex:1;" onclick="speakItem('${escapeHtml(g.mm)}', 1.0, event)">🔊 ฟังเสียง</button>
+                  <button type="button" class="pill-btn amber" style="flex:1;" onclick="speakItem('${escapeHtml(g.mm)}', 0.75, event)">🐢 ช้าๆ</button>
+                </div>
+              </div>
+            `
+          ).join("")}
+        </div>
+      `;
+    }
+
+    function render() {
+      const host = document.getElementById("mainView");
+      if (!host) return;
+      if (state.mode === "match") {
+        host.innerHTML = renderMatchView();
+      } else if (state.mode === "quiz") {
+        host.innerHTML = renderQuizView();
+      } else {
+        host.innerHTML = renderGuideView();
+      }
+      updateAudioButtons();
+    }
+
+    // Boot
+    initMatchGame(4);
+    setInterval(updateAudioButtons, 1200);
+  </script>
+</body>
+</html>
