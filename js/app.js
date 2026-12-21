@@ -8,7 +8,7 @@
     activeSection: "lessons", // "lessons" | "flashcards"
     homeTab: "sentences", // "sentences" | "story" | "vocab"
     player: null,
-    lessonIndex: 3, // เปิดมาเจอ บทที่ 4: ชานมพม่า ทันที (สลับไปบทที่ 1–5 ได้ตลอด)
+    lessonIndex: 5, // เปิดมาเจอ บทที่ 6: ชนเผ่าพื้นเมืองในพม่า ทันที (สลับไปบทที่ 1–6 ได้ตลอด)
     sentenceIndex: 0,
     showPron: true,
     showThai: true,
