@@ -6,9 +6,10 @@
   const state = {
     view: "welcome", // "welcome" | "home" | "practice" | "complete" | "flashcard-play"
     activeSection: "lessons", // "lessons" | "flashcards"
-    homeTab: "sentences", // "sentences" | "story" | "vocab"
+    homeTab: "story", // "story" (อ่านบทความเต็มๆ ก่อน) | "sentences" | "vocab"
+    showFullArticleThai: false,
     player: null,
-    lessonIndex: 5, // เปิดมาเจอ บทที่ 6: ชนเผ่าพื้นเมืองในพม่า ทันที (สลับไปบทที่ 1–6 ได้ตลอด)
+    lessonIndex: 7, // เปิดมาเจอ บทที่ 8 ล่าสุดทันที (สลับไปบทที่ 1–8 ได้ตลอด)
     sentenceIndex: 0,
     showPron: true,
     showThai: true,
@@ -515,46 +516,86 @@
           : lesson.sentences;
       tabHtml = `
         <div class="card card-sky">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-            <h3 style="margin:0; font-size:17px; font-weight:900;">📖 ฟังทั้งประโยคเต็ม & คำแปลต่อเนื่อง</h3>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:18px; font-weight:900;">📖 ฝึกอ่านบทความภาษาพม่าเต็มๆ ด้วยตัวเองก่อน</h3>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-sm ${isPlayingStory ? "btn-coral" : "btn-mint"}" data-action="${isPlayingStory ? "stop-story" : "play-story-normal"}">
-                ${isPlayingStory ? "⏹️ หยุดฟัง" : "🎧 ฟังทั้งเรื่องต่อเนื่อง (ปกติ)"}
+                ${isPlayingStory ? "⏹️ หยุดฟัง" : "🎧 ฟังทั้งเรื่อง (ปกติ)"}
               </button>
               ${
                 !isPlayingStory
-                  ? `<button type="button" class="btn btn-sm btn-yellow" data-action="play-story-slow">🐢 ฟังทั้งเรื่อง (ช้าๆ)</button>`
+                  ? `<button type="button" class="btn btn-sm btn-yellow" data-action="play-story-slow">🐢 ฟังช้าๆ</button>`
                   : ""
               }
+              <button type="button" class="btn btn-sm ${state.showFullArticleThai ? "btn-pink" : "btn-lavender"}" data-action="toggle-full-article-thai">
+                ${state.showFullArticleThai ? "🙈 ซ่อนคำแปลไทย" : "👁️ ดูคำแปลไทย"}
+              </button>
             </div>
           </div>
 
-          <div style="background:#ffffff; border:2.5px solid #1e293b; border-radius:16px; padding:14px 16px; font-size:14.5px; font-weight:700; line-height:1.75; color:#0f172a; margin-bottom:14px;">
-            ${escapeHtml(lesson.fullTranslation)}
+          <div style="background:#ffffff; border:3px solid #0f172a; border-radius:18px; padding:18px 20px; margin-bottom:14px; box-shadow:0 4px 0 #cbd5e1;">
+            <div style="font-size:12px; font-weight:800; color:#64748b; margin-bottom:10px;">
+              ✨ ลองอ่านข้อความภาษาพม่าด้านล่างด้วยตัวเองก่อน แล้วค่อยกดปุ่มแยกฝึกทีละประโยคครับ
+            </div>
+            ${fullList
+              .map(
+                (s, idx) => `
+                <p class="myanmar-text" style="margin:0 0 12px; font-size:21px; font-weight:700; line-height:1.95; color:#0f172a; padding:6px 10px; border-radius:10px; ${state.speakingStoryIdx === idx ? "background:#fef08a; border-left:4px solid #ca8a04;" : ""}">
+                  ${escapeHtml(s.mm)}
+                </p>
+              `
+              )
+              .join("")}
           </div>
 
-          <div style="font-size:13.5px; font-weight:900; margin-bottom:8px;">กดฟังทีละประโยคเต็ม (${fullList.length} ประโยค):</div>
-          ${fullList
-            .map(
-              (s, idx) => `
-              <div class="sentence-card-row ${state.speakingStoryIdx === idx ? "speaking-now" : ""}" style="margin-bottom:8px;">
-                <div style="flex:1; min-width:200px;">
-                  <div class="myanmar-text" style="font-size:18px; font-weight:800;">${idx + 1}. ${escapeHtml(s.mm)}</div>
-                  <div style="font-size:12.5px; font-weight:800; color:#1e40af; margin-top:2px;">🗣️ ${escapeHtml(s.pron)}</div>
-                  <div style="font-size:12.5px; font-weight:700; color:#334155; margin-top:2px;">${escapeHtml(s.th)}</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <button type="button" class="btn btn-yellow" style="flex:1; min-width:220px; font-size:16px; padding:13px 16px; justify-content:center;" data-action="set-tab" data-tab="sentences">
+              🚀 แยกเข้าไปฝึกอ่านทีละประโยค (${totalSentences} ช่วง) →
+            </button>
+            <button type="button" class="btn btn-mint" style="min-width:190px; font-size:15px; padding:13px 16px; justify-content:center;" data-action="open-sentence" data-index="${nextIdx}">
+              🎤 เริ่มฝึกพูดช่วงที่ ${nextIdx + 1} ทันที
+            </button>
+          </div>
+
+          ${
+            state.showFullArticleThai
+              ? `
+                <div style="background:#f8fafc; border:2px solid #94a3b8; border-radius:14px; padding:14px 16px; font-size:14px; font-weight:700; line-height:1.75; color:#0f172a; margin-bottom:14px;">
+                  <div style="font-size:12.5px; font-weight:900; color:#1e40af; margin-bottom:6px;">🇹🇭 คำแปลภาษาไทยทั้งเรื่อง:</div>
+                  ${escapeHtml(lesson.fullTranslation)}
                 </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
-                    🔊 ฟังทั้งประโยค
-                  </button>
-                  <button type="button" class="btn btn-sm btn-yellow" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="0.78">
-                    🐢 ช้าๆ
-                  </button>
-                </div>
-              </div>
-            `
-            )
-            .join("")}
+              `
+              : ""
+          }
+
+          <details style="margin-top:4px;">
+            <summary style="cursor:pointer; font-size:13.5px; font-weight:900; color:#1e3a8a; padding:6px 2px;">
+              🔊 กดดู/ฟังทีละประโยคเต็มพร้อมคำอ่าน (${fullList.length} ประโยค)
+            </summary>
+            <div style="margin-top:8px;">
+              ${fullList
+                .map(
+                  (s, idx) => `
+                  <div class="sentence-card-row ${state.speakingStoryIdx === idx ? "speaking-now" : ""}" style="margin-bottom:8px;">
+                    <div style="flex:1; min-width:200px;">
+                      <div class="myanmar-text" style="font-size:18px; font-weight:800;">${idx + 1}. ${escapeHtml(s.mm)}</div>
+                      <div style="font-size:12.5px; font-weight:800; color:#1e40af; margin-top:2px;">🗣️ ${escapeHtml(s.pron)}</div>
+                      <div style="font-size:12.5px; font-weight:700; color:#334155; margin-top:2px;">${escapeHtml(s.th)}</div>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
+                        🔊 ฟังทั้งประโยค
+                      </button>
+                      <button type="button" class="btn btn-sm btn-yellow" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="0.78">
+                        🐢 ช้าๆ
+                      </button>
+                    </div>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </details>
         </div>
       `;
     } else if (state.homeTab === "vocab") {
@@ -681,14 +722,14 @@
       </section>
 
       <div class="nav-tabs">
-        <button type="button" class="nav-tab ${state.homeTab === "sentences" ? "active" : ""}" data-action="set-tab" data-tab="sentences">
-          🎤 ฝึกทีละประโยค (${totalSentences})
-        </button>
         <button type="button" class="nav-tab ${state.homeTab === "story" ? "active" : ""}" data-action="set-tab" data-tab="story">
-          📖 บทแปลต่อเนื่อง
+          📖 1. อ่านบทความเต็มๆ
+        </button>
+        <button type="button" class="nav-tab ${state.homeTab === "sentences" ? "active" : ""}" data-action="set-tab" data-tab="sentences">
+          🎤 2. แยกฝึกทีละประโยค (${totalSentences})
         </button>
         <button type="button" class="nav-tab ${state.homeTab === "vocab" ? "active" : ""}" data-action="set-tab" data-tab="vocab">
-          📚 คำศัพท์น่ารู้ (${lesson.keyVocab.length})
+          📚 3. คำศัพท์น่ารู้ (${lesson.keyVocab.length})
         </button>
       </div>
 
@@ -1096,6 +1137,12 @@
       state.activeSection = "lessons";
       state.lessonIndex = idx;
       state.sentenceIndex = 0;
+      state.homeTab = "story";
+      state.showFullArticleThai = false;
+      window.SoundFX.pop();
+      render();
+    } else if (action === "toggle-full-article-thai") {
+      state.showFullArticleThai = !state.showFullArticleThai;
       window.SoundFX.pop();
       render();
     } else if (action === "open-sentence") {
