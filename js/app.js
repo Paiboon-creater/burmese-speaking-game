@@ -650,8 +650,23 @@
 
           ${
             state.myVoiceErr
-              ? `<div style="background:#fee2e2; border:2px solid #dc2626; color:#991b1b; padding:10px 12px; border-radius:12px; font-size:13px; font-weight:800; margin-bottom:10px;">⚠️ ${escapeHtml(state.myVoiceErr)}</div>`
-              : ""
+              ? `<div style="background:#fee2e2; border:2px solid #dc2626; color:#991b1b; padding:10px 12px; border-radius:12px; font-size:13px; font-weight:800; margin-bottom:10px;">
+                  ⚠️ ${escapeHtml(state.myVoiceErr)}
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                    <a href="intent://${escapeHtml(window.location.host + window.location.pathname + window.location.search)}#Intent;scheme=${escapeHtml(window.location.protocol.replace(":", ""))};package=com.android.chrome;end" class="btn btn-sm btn-sky" style="text-decoration:none;">
+                      🌐 เปิดใน Chrome ทันที
+                    </a>
+                    <button type="button" class="btn btn-sm btn-yellow" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href);alert('ก๊อปปี้ลิงก์แล้ว! นำไปวางใน Chrome / Safari ได้เลยครับ')">
+                      📋 ก๊อปปี้ลิงก์
+                    </button>
+                  </div>
+                </div>`
+              : `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:12px; padding:8px 12px; margin-bottom:10px; font-size:12.5px; font-weight:700; color:#1e3a8a;">
+                  <span>💡 หากเปิดจาก LINE / เฟซบุ๊กแล้วกดอัดไม่ได้ ให้กดเปิดใน Chrome ครับ</span>
+                  <a href="intent://${escapeHtml(window.location.host + window.location.pathname + window.location.search)}#Intent;scheme=${escapeHtml(window.location.protocol.replace(":", ""))};package=com.android.chrome;end" class="btn btn-sm btn-sky" style="text-decoration:none;">
+                    🌐 เปิดใน Chrome
+                  </a>
+                </div>`
           }
 
           <div style="background:#ffffff; border:2.5px solid #0f172a; border-radius:16px; padding:12px 14px; margin-bottom:14px; box-shadow:0 4px 0 #cbd5e1;">
