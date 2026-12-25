@@ -114,15 +114,68 @@
     return "";
   }
 
+  function createSafeRecorder(mediaStream, mimeType) {
+    const attempts = [];
+    if (mimeType) {
+      attempts.push({ mimeType, audioBitsPerSecond: 64000 });
+      attempts.push({ mimeType });
+    }
+    attempts.push(undefined);
+    let lastErr = null;
+    for (const opts of attempts) {
+      try {
+        return opts ? new MediaRecorder(mediaStream, opts) : new MediaRecorder(mediaStream);
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("MediaRecorder unsupported");
+  }
+
+  function explainMicError(err) {
+    const name = err?.name || "";
+    const msg = err?.message || "";
+    if (!window.isSecureContext) {
+      return "ต้องเปิดผ่านลิงก์ https:// เท่านั้นจึงจะใช้ไมโครโฟนได้ครับ";
+    }
+    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      return "เบราว์เซอร์บล็อกไมโครโฟนไว้ — กดรูปแม่กุญแจ/ตั้งค่าข้างช่องเว็บด้านบน → อนุญาตไมโครโฟน (Allow) แล้วลองใหม่ครับ (ถ้าเปิดผ่าน LINE ให้กดเปิดใน Chrome/Safari)";
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return "ไม่พบไมโครโฟนในเครื่องนี้ (กรุณาเสียบไมค์/หูฟัง หรือเปิดไมค์ในตั้งค่าเครื่องครับ)";
+    }
+    if (name === "NotReadableError" || name === "TrackStartError") {
+      return "ไมโครโฟนถูกแอปอื่นใช้งานอยู่ กรุณาปิดแอปอื่นที่ใช้ไมค์แล้วลองใหม่ครับ";
+    }
+    return `เปิดไมโครโฟนไม่สำเร็จ (${name || "Error"}${msg ? ": " + msg : ""})`;
+  }
+
   async function startRecording({ onDone, onError }) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      onError("เบราว์เซอร์นี้ไม่รองรับการอัดเสียง (กรุณาเปิดใน Google Chrome หรือ Safari)");
+      onError(
+        !window.isSecureContext
+          ? "ต้องเปิดผ่าน https:// เท่านั้นจึงจะอัดเสียงได้ครับ"
+          : "เบราว์เซอร์นี้ไม่รองรับการอัดเสียง (กรุณาเปิดใน Google Chrome หรือ Safari)"
+      );
       return false;
     }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+    } catch {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        cleanupStream();
+        onError(explainMicError(err));
+        return false;
+      }
+    }
+
+    try {
       const mimeType = pickMime();
-      recorder = new MediaRecorder(stream, mimeType ? { mimeType, audioBitsPerSecond: 64000 } : {});
+      recorder = createSafeRecorder(stream, mimeType);
       chunksBuf = [];
       startTs = Date.now();
 
@@ -136,11 +189,11 @@
         cleanupStream();
         onDone(blob, durSec);
       };
-      recorder.start(150);
+      try { recorder.start(150); } catch { recorder.start(); }
       return true;
-    } catch {
+    } catch (err) {
       cleanupStream();
-      onError("ไม่สามารถเข้าถึงไมโครโฟน กรุณากดอนุญาต (Allow) หรือเปิดผ่าน Google Chrome");
+      onError(explainMicError(err));
       return false;
     }
   }
