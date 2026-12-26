@@ -96,38 +96,87 @@
     dState.playingSeqIdx = -1;
   }
 
+  function splitLongThaiClause(text, maxChars = 28) {
+    const clean = text.trim();
+    if (!clean) return [];
+    if (clean.length <= maxChars) return [clean];
+
+    // Use native Thai word segmenter so we NEVER cut inside a Thai word!
+    let tokens = null;
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      try {
+        const seg = new Intl.Segmenter("th", { granularity: "word" });
+        tokens = [...seg.segment(clean)].map((s) => s.segment);
+      } catch {}
+    }
+    if (!tokens) {
+      tokens = clean.split(/(\s+)/);
+    }
+
+    const out = [];
+    let buf = "";
+    for (const tok of tokens) {
+      if (buf && (buf + tok).trim().length > maxChars && buf.trim().length >= 10) {
+        out.push(buf.trim());
+        buf = tok.trimStart();
+      } else {
+        buf += tok;
+      }
+    }
+    if (buf.trim()) {
+      // Avoid tiny 1-4 char orphan tail by merging into previous chunk if reasonable
+      if (out.length > 0 && buf.trim().length <= 5 && out[out.length - 1].length <= maxChars + 6) {
+        out[out.length - 1] = (out[out.length - 1] + buf).trim();
+      } else {
+        out.push(buf.trim());
+      }
+    }
+    return out;
+  }
+
   function splitThaiEssayClient(rawText) {
     const lines = rawText
       .replace(/\r\n/g, "\n")
       .split(/\n+/)
       .map((s) => s.trim())
       .filter(Boolean);
+
     const sentences = [];
     for (const line of lines) {
-      if (line.length > 55) {
-        const parts = line.split(/(?<=[.!?])\s+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
-        for (const p of parts) {
-          if (p.length > 85) {
-            const words = p.split(/\s+/);
-            let buf = "";
-            for (const w of words) {
-              if (buf && (buf + " " + w).length > 65) {
-                sentences.push(buf.trim());
-                buf = w;
-              } else {
-                buf = buf ? buf + " " + w : w;
-              }
-            }
-            if (buf.trim()) sentences.push(buf.trim());
-          } else {
-            sentences.push(p);
-          }
+      // In Thai, spaces & punctuation naturally separate short clauses
+      const clauses = line
+        .split(/(?<=[.!?ฯ])\s*|\s+|[,，;；]+/)
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+      // Merge very short fragments (<= 8 chars) with neighbor, split long ones (> 28 chars)
+      let carry = "";
+      for (const c of clauses) {
+        const candidate = carry ? `${carry} ${c}` : c;
+        if (candidate.length <= 12) {
+          carry = candidate;
+          continue;
         }
-      } else {
-        sentences.push(line);
+        if (carry && candidate.length <= 28) {
+          sentences.push(candidate);
+          carry = "";
+        } else {
+          if (carry) {
+            sentences.push(...splitLongThaiClause(carry, 28));
+            carry = "";
+          }
+          sentences.push(...splitLongThaiClause(c, 28));
+        }
+      }
+      if (carry) {
+        if (sentences.length > 0 && sentences[sentences.length - 1].length + carry.length <= 32) {
+          sentences[sentences.length - 1] += " " + carry;
+        } else {
+          sentences.push(carry);
+        }
       }
     }
-    return sentences.slice(0, 30);
+    return sentences.slice(0, 40);
   }
 
   async function translateDirectlyInBrowser(rawText) {
