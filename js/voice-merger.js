@@ -1,22 +1,32 @@
 // Voice Chunk Recorder + IndexedDB Persistence + Real Web Audio WAV Merger
-// Allows recording each paragraph/chunk separately, fixing any chunk, playing sequentially,
-// and stitching all recorded chunks into 1 downloadable studio .wav file!
+// Uses a single shared Audio instance & isolated MediaRecorder streams to prevent
+// mobile browser hardware-decoder exhaustion (the "stops working after 3 clips" bug).
 (function () {
   const DB_NAME = "mm_speaking_my_voice_v1";
   const STORE = "chunks";
 
+  let dbPromise = null;
   function openDB() {
-    return new Promise((resolve, reject) => {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
-          db.createObjectStore(STORE, { keyPath: "key" }); // `${lessonId}__${idx}`
+          db.createObjectStore(STORE, { keyPath: "key" });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => { dbPromise = null; };
+        resolve(db);
+      };
+      req.onerror = () => {
+        dbPromise = null;
+        reject(req.error);
+      };
     });
+    return dbPromise;
   }
 
   function chunkKey(lessonId, idx) {
@@ -84,7 +94,7 @@
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
-      for (let i = 0; i < totalCount + 10; i++) {
+      for (let i = 0; i < totalCount + 30; i++) {
         store.delete(chunkKey(lessonId, i));
       }
       tx.oncomplete = () => resolve(true);
@@ -92,11 +102,10 @@
     });
   }
 
-  // ==================== MediaRecorder ====================
-  let recorder = null;
-  let stream = null;
-  let chunksBuf = [];
-  let startTs = 0;
+  // ==================== MediaRecorder (Isolated Per-Session Closure) ====================
+  let activeRecorder = null;
+  let activeStream = null;
+  let isStarting = false;
 
   function pickMime() {
     const list = [
@@ -117,7 +126,8 @@
   function createSafeRecorder(mediaStream, mimeType) {
     const attempts = [];
     if (mimeType) {
-      attempts.push({ mimeType, audioBitsPerSecond: 64000 });
+      // 32kbps is crystal clear for voice and uses 50% less memory/storage
+      attempts.push({ mimeType, audioBitsPerSecond: 32000 });
       attempts.push({ mimeType });
     }
     attempts.push(undefined);
@@ -145,13 +155,40 @@
       return "ไม่พบไมโครโฟนในเครื่องนี้ (กรุณาเสียบไมค์/หูฟัง หรือเปิดไมค์ในตั้งค่าเครื่องครับ)";
     }
     if (name === "NotReadableError" || name === "TrackStartError") {
-      return "ไมโครโฟนถูกแอปอื่นใช้งานอยู่ กรุณาปิดแอปอื่นที่ใช้ไมค์แล้วลองใหม่ครับ";
+      return "ไมโครโฟนกำลังถูกใช้งานอยู่ รอสักครู่แล้วกดอัดใหม่อีกครั้งครับ";
     }
     return `เปิดไมโครโฟนไม่สำเร็จ (${name || "Error"}${msg ? ": " + msg : ""})`;
   }
 
+  function releaseStream(s) {
+    if (!s) return;
+    try {
+      s.getTracks().forEach((t) => {
+        try { t.stop(); } catch {}
+      });
+    } catch {}
+    if (activeStream === s) activeStream = null;
+  }
+
   async function startRecording({ onDone, onError }) {
+    if (isStarting) return false;
+    isStarting = true;
+
+    // Release any lingering playback audio first (frees mobile audio focus!)
+    stopSequential();
+    stopSingleChunk();
+
+    // Ensure any previous recorder/stream is fully stopped before requesting mic
+    if (activeRecorder && activeRecorder.state !== "inactive") {
+      try { activeRecorder.stop(); } catch {}
+      activeRecorder = null;
+    }
+    if (activeStream) {
+      releaseStream(activeStream);
+    }
+
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      isStarting = false;
       onError(
         !window.isSecureContext
           ? "ต้องเปิดผ่าน https:// เท่านั้นจึงจะอัดเสียงได้ครับ"
@@ -159,15 +196,17 @@
       );
       return false;
     }
+
+    let myStream = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      myStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
     } catch {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        myStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (err) {
-        cleanupStream();
+        isStarting = false;
         onError(explainMicError(err));
         return false;
       }
@@ -175,42 +214,86 @@
 
     try {
       const mimeType = pickMime();
-      recorder = createSafeRecorder(stream, mimeType);
-      chunksBuf = [];
-      startTs = Date.now();
+      const myRecorder = createSafeRecorder(myStream, mimeType);
+      const localBuf = [];
+      const localStartTs = Date.now();
+      let finished = false;
 
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunksBuf.push(e.data);
+      activeStream = myStream;
+      activeRecorder = myRecorder;
+
+      myRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) localBuf.push(e.data);
       };
-      recorder.onstop = () => {
-        const finalMime = recorder.mimeType || mimeType || "audio/webm";
-        const blob = new Blob(chunksBuf, { type: finalMime });
-        const durSec = Math.max(0.3, (Date.now() - startTs) / 1000);
-        cleanupStream();
+      myRecorder.onerror = (e) => {
+        if (finished) return;
+        finished = true;
+        releaseStream(myStream);
+        if (activeRecorder === myRecorder) activeRecorder = null;
+        onError(explainMicError(e?.error || new Error("Recorder error")));
+      };
+      myRecorder.onstop = () => {
+        if (finished) return;
+        finished = true;
+        const finalMime = myRecorder.mimeType || mimeType || "audio/webm";
+        const blob = new Blob(localBuf, { type: finalMime });
+        const durSec = Math.max(0.3, (Date.now() - localStartTs) / 1000);
+        releaseStream(myStream);
+        if (activeRecorder === myRecorder) activeRecorder = null;
+        if (blob.size < 100) {
+          onError("ไม่ได้รับเสียงจากไมโครโฟน กรุณาลองกดอัดใหม่อีกครั้งครับ");
+          return;
+        }
         onDone(blob, durSec);
       };
-      try { recorder.start(150); } catch { recorder.start(); }
+
+      try { myRecorder.start(200); } catch { myRecorder.start(); }
+      isStarting = false;
       return true;
     } catch (err) {
-      cleanupStream();
+      isStarting = false;
+      releaseStream(myStream);
       onError(explainMicError(err));
       return false;
     }
   }
 
   function stopRecording() {
-    if (recorder && recorder.state !== "inactive") {
-      try { recorder.stop(); } catch {}
+    if (activeRecorder && activeRecorder.state !== "inactive") {
+      try { activeRecorder.stop(); } catch {}
     } else {
-      cleanupStream();
+      releaseStream(activeStream);
     }
   }
 
-  function cleanupStream() {
-    if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
-      stream = null;
+  // ==================== Single Shared Audio Player (Prevents Mobile Decoder Limit!) ====================
+  let singleAudio = null;
+  function stopSingleChunk() {
+    if (singleAudio) {
+      try {
+        singleAudio.pause();
+        singleAudio.removeAttribute("src");
+        singleAudio.load();
+      } catch {}
+      singleAudio = null;
     }
+  }
+
+  function playSingleChunk(dataUrl, onEnd) {
+    stopSequential();
+    stopSingleChunk();
+    const audio = new Audio();
+    singleAudio = audio;
+    audio.src = dataUrl;
+    const finish = () => {
+      if (singleAudio === audio) {
+        stopSingleChunk();
+        if (onEnd) onEnd();
+      }
+    };
+    audio.onended = finish;
+    audio.onerror = finish;
+    audio.play().catch(finish);
   }
 
   // ==================== Real Web Audio WAV Merger ====================
@@ -231,7 +314,6 @@
       const ch = audioBuffer.getChannelData(c);
       for (let i = 0; i < len; i++) out[i] += ch[i] / chCount;
     }
-    // Gentle peak normalization so every recorded chunk has balanced loudness
     let peak = 0;
     for (let i = 0; i < len; i++) {
       const a = Math.abs(out[i]);
@@ -264,22 +346,20 @@
     const numBytes = samples.length * 2;
     const buf = new ArrayBuffer(44 + numBytes);
     const view = new DataView(buf);
-
     function writeStr(offset, str) {
       for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
     }
-
     writeStr(0, "RIFF");
     view.setUint32(4, 36 + numBytes, true);
     writeStr(8, "WAVE");
     writeStr(12, "fmt ");
-    view.setUint32(16, 16, true); // PCM chunk size
-    view.setUint16(20, 1, true); // PCM format
-    view.setUint16(22, 1, true); // mono
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
     view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * 2, true); // byte rate
-    view.setUint16(32, 2, true); // block align
-    view.setUint16(34, 16, true); // bits per sample
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
     writeStr(36, "data");
     view.setUint32(40, numBytes, true);
 
@@ -295,7 +375,7 @@
   async function mergeChunksToWav(chunkRows, gapSec = 0.45) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const ctx = new AudioCtx();
-    const targetRate = 44100;
+    const targetRate = 22050; // 22.05kHz mono WAV: crisp voice + 50% smaller file size
 
     try {
       const decodedSegments = [];
@@ -337,12 +417,17 @@
   function stopSequential() {
     seqToken++;
     if (seqAudio) {
-      try { seqAudio.pause(); seqAudio.currentTime = 0; } catch {}
+      try {
+        seqAudio.pause();
+        seqAudio.removeAttribute("src");
+        seqAudio.load();
+      } catch {}
       seqAudio = null;
     }
   }
 
   async function playSequential(items, gapMs, onIndex, onFinish) {
+    stopSingleChunk();
     stopSequential();
     const myToken = ++seqToken;
     for (const item of items) {
@@ -354,6 +439,10 @@
         seqAudio.onerror = resolve;
         seqAudio.play().catch(resolve);
       });
+      if (seqAudio) {
+        try { seqAudio.removeAttribute("src"); seqAudio.load(); } catch {}
+        seqAudio = null;
+      }
       if (myToken !== seqToken) return;
       if (gapMs > 0) {
         await new Promise((r) => setTimeout(r, gapMs));
@@ -371,6 +460,8 @@
     clearLessonChunks,
     startRecording,
     stopRecording,
+    playSingleChunk,
+    stopSingleChunk,
     mergeChunksToWav,
     playSequential,
     stopSequential,

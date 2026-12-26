@@ -29,9 +29,11 @@
     linkCopied: false,
     // Chunk-by-chunk self-voice studio & WAV merger
     myVoiceChunks: {},
+    myVoiceMode: "short", // "short" (ประโยคย่อยสั้นๆ พูดง่าย) | "full" (ย่อหน้าเต็ม)
     recordingChunkIdx: -1,
     recordingChunkSec: 0,
     playingMyVoiceIdx: -1,
+    playingSingleIdx: -1,
     mergeGapSec: 0.45,
     mergedUrl: null,
     mergedDurSec: 0,
@@ -49,11 +51,20 @@
       : lesson.sentences;
   }
 
+  function getVoiceList(lesson) {
+    return state.myVoiceMode === "short" ? lesson.sentences : getLessonFullList(lesson);
+  }
+
+  function getVoiceLessonKey(lesson) {
+    return state.myVoiceMode === "short" ? `${lesson.id}_short` : lesson.id;
+  }
+
   function getRecordedChunksForLesson(lesson) {
-    const fullList = getLessonFullList(lesson);
+    const list = getVoiceList(lesson);
+    const vKey = getVoiceLessonKey(lesson);
     const out = [];
-    for (let i = 0; i < fullList.length; i++) {
-      const k = window.VoiceMerger ? window.VoiceMerger.chunkKey(lesson.id, i) : `${lesson.id}__${i}`;
+    for (let i = 0; i < list.length; i++) {
+      const k = window.VoiceMerger ? window.VoiceMerger.chunkKey(vKey, i) : `${vKey}__${i}`;
       if (state.myVoiceChunks[k]) out.push({ idx: i, row: state.myVoiceChunks[k] });
     }
     return out;
@@ -583,7 +594,7 @@
               🚀 แยกฝึกพูดทีละประโยค (${totalSentences} ช่วง) →
             </button>
             <button type="button" class="btn btn-pink" style="flex:1; min-width:200px; font-size:15.5px; padding:12px 14px; justify-content:center;" data-action="set-tab" data-tab="myvoice">
-              🎙️ อัดเสียงตัวเองทีละท่อน &amp; รวมไฟล์ (${getRecordedChunksForLesson(lesson).length}/${fullList.length})
+              🎙️ อัดเสียงตัวเองทีละท่อน &amp; รวมไฟล์ (${getRecordedChunksForLesson(lesson).length}/${getVoiceList(lesson).length})
             </button>
           </div>
 
@@ -629,7 +640,8 @@
         </div>
       `;
     } else if (state.homeTab === "myvoice") {
-      const fullList = getLessonFullList(lesson);
+      const voiceList = getVoiceList(lesson);
+      const vKey = getVoiceLessonKey(lesson);
       const recorded = getRecordedChunksForLesson(lesson);
       const isPlayingSeq = state.playingMyVoiceIdx >= 0;
       const totalDur = recorded.reduce((s, x) => s + (Number(x.row.durationSec) || 0), 0);
@@ -640,12 +652,21 @@
             <div>
               <h3 style="margin:0; font-size:18px; font-weight:900;">🎙️ สตูดิโออัดเสียงตัวเองทีละท่อน → รวมเป็นไฟล์เดียว</h3>
               <div style="font-size:12.5px; font-weight:700; color:#334155; margin-top:2px;">
-                อัดพลาดท่อนไหน กดอัดซ่อมเฉพาะท่อนนั้นได้ทันที • บันทึกเก็บไว้ในเครื่องอัตโนมัติ • อัดเสร็จกดรวมเป็นไฟล์เดียว (.wav) ได้เลย!
+                อัดพลาดท่อนไหน กดอัดซ่อมเฉพาะท่อนนั้นได้ทันที • อัดได้ไม่จำกัดท่อน • อัดเสร็จกดรวมเป็นไฟล์เดียว (.wav) ได้เลย!
               </div>
             </div>
             <span style="background:#ffffff; border:2px solid #0f172a; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:900;">
-              อัดแล้ว ${recorded.length} / ${fullList.length} ท่อน (${totalDur.toFixed(1)} วิ)
+              อัดแล้ว ${recorded.length} / ${voiceList.length} ท่อน (${totalDur.toFixed(1)} วิ)
             </span>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" class="btn btn-sm ${state.myVoiceMode === "short" ? "btn-mint" : ""}" style="flex:1; min-width:170px; justify-content:center;" data-action="set-myvoice-mode" data-mode="short">
+              ✂️ อัดทีละประโยคย่อยสั้นๆ (${lesson.sentences.length} ช่วง • แนะนำ)
+            </button>
+            <button type="button" class="btn btn-sm ${state.myVoiceMode === "full" ? "btn-yellow" : ""}" style="flex:1; min-width:170px; justify-content:center;" data-action="set-myvoice-mode" data-mode="full">
+              📖 อัดทีละย่อหน้าเต็ม (${getLessonFullList(lesson).length} ย่อหน้า)
+            </button>
           </div>
 
           ${
@@ -732,12 +753,12 @@
             }
           </div>
 
-          ${fullList
+          ${voiceList
             .map((s, idx) => {
-              const k = window.VoiceMerger ? window.VoiceMerger.chunkKey(lesson.id, idx) : `${lesson.id}__${idx}`;
+              const k = window.VoiceMerger ? window.VoiceMerger.chunkKey(vKey, idx) : `${vKey}__${idx}`;
               const saved = state.myVoiceChunks[k];
               const isRec = state.recordingChunkIdx === idx;
-              const isPlayingThis = state.playingMyVoiceIdx === idx;
+              const isPlayingThis = state.playingMyVoiceIdx === idx || state.playingSingleIdx === idx;
               return `
                 <div class="sentence-card-row ${isPlayingThis ? "speaking-now" : saved ? "passed" : ""}" style="flex-direction:column; align-items:stretch; gap:8px; margin-bottom:10px; ${isRec ? "border-color:#dc2626; background:#fff1f2;" : ""}">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
@@ -767,6 +788,13 @@
                           : `🎙️ กดอัดท่อนที่ ${idx + 1}`
                       }
                     </button>
+                    ${
+                      saved
+                        ? `<button type="button" class="btn btn-sm ${state.playingSingleIdx === idx ? "btn-coral" : "btn-mint"}" data-action="play-single-chunk" data-idx="${idx}">
+                            ${state.playingSingleIdx === idx ? "⏹️ หยุดฟัง" : `▶️ ฟังเสียงที่อัด (${saved.durationSec} วิ)`}
+                          </button>`
+                        : ""
+                    }
                     <button type="button" class="btn btn-sm btn-sky" data-action="speak-text" data-mm="${escapeHtml(s.mm)}" data-rate="1">
                       🔊 ฟัง AI ต้นแบบ
                     </button>
@@ -775,21 +803,10 @@
                     </button>
                     ${
                       saved
-                        ? `<button type="button" class="btn btn-sm" style="background:#fee2e2; color:#b91c1c;" data-action="delete-chunk-rec" data-idx="${idx}">🗑️ ลบท่อนนี้</button>`
+                        ? `<button type="button" class="btn btn-sm" style="background:#fee2e2; color:#b91c1c;" data-action="delete-chunk-rec" data-idx="${idx}">🗑️ ลบ</button>`
                         : ""
                     }
                   </div>
-
-                  ${
-                    saved
-                      ? `
-                        <div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:12px; padding:8px 10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                          <span style="font-size:12px; font-weight:800; color:#166534;">✅ อัดแล้ว (${saved.durationSec} วิ)</span>
-                          <audio controls src="${saved.dataUrl}" style="flex:1; min-width:200px; height:36px;"></audio>
-                        </div>
-                      `
-                      : ""
-                  }
                 </div>
               `;
             })
@@ -927,7 +944,7 @@
           🎤 2. ฝึกทีละประโยค (${totalSentences})
         </button>
         <button type="button" class="nav-tab ${state.homeTab === "myvoice" ? "active" : ""}" data-action="set-tab" data-tab="myvoice">
-          🎙️ 3. อัดเสียงรวมคลิป (${getRecordedChunksForLesson(lesson).length}/${getLessonFullList(lesson).length})
+          🎙️ 3. อัดเสียงรวมคลิป (${getRecordedChunksForLesson(lesson).length}/${getVoiceList(lesson).length})
         </button>
         <button type="button" class="nav-tab ${state.homeTab === "vocab" ? "active" : ""}" data-action="set-tab" data-tab="vocab">
           📚 4. คำศัพท์ (${lesson.keyVocab.length})
@@ -1349,6 +1366,40 @@
       state.showFullArticleThai = !state.showFullArticleThai;
       window.SoundFX.pop();
       render();
+    } else if (action === "set-myvoice-mode") {
+      const m = btn.getAttribute("data-mode") === "full" ? "full" : "short";
+      if (state.myVoiceMode !== m) {
+        state.myVoiceMode = m;
+        state.mergedUrl = null;
+        state.playingMyVoiceIdx = -1;
+        state.playingSingleIdx = -1;
+        if (window.VoiceMerger) {
+          window.VoiceMerger.stopSequential();
+          window.VoiceMerger.stopSingleChunk();
+        }
+        window.SoundFX.pop();
+        render();
+      }
+    } else if (action === "play-single-chunk") {
+      const idx = Number(btn.getAttribute("data-idx") || 0);
+      const lesson = getLesson();
+      const vKey = getVoiceLessonKey(lesson);
+      const saved = state.myVoiceChunks[window.VoiceMerger.chunkKey(vKey, idx)];
+      if (!saved) return;
+      if (state.playingSingleIdx === idx) {
+        window.VoiceMerger.stopSingleChunk();
+        state.playingSingleIdx = -1;
+        render();
+        return;
+      }
+      window.SoundFX.stopSpeech();
+      state.playingMyVoiceIdx = -1;
+      state.playingSingleIdx = idx;
+      render();
+      window.VoiceMerger.playSingleChunk(saved.dataUrl, () => {
+        state.playingSingleIdx = -1;
+        render();
+      });
     } else if (action === "set-merge-gap") {
       state.mergeGapSec = Number(btn.getAttribute("data-gap") || 0.45);
       state.mergedUrl = null;
@@ -1357,6 +1408,7 @@
     } else if (action === "toggle-chunk-rec") {
       const idx = Number(btn.getAttribute("data-idx") || 0);
       const lesson = getLesson();
+      const vKey = getVoiceLessonKey(lesson);
       state.myVoiceErr = "";
       if (state.recordingChunkIdx === idx) {
         clearInterval(chunkRecTimer);
@@ -1369,17 +1421,23 @@
       }
       window.SoundFX.stopSpeech();
       window.VoiceMerger.stopSequential();
+      window.VoiceMerger.stopSingleChunk();
       state.playingMyVoiceIdx = -1;
+      state.playingSingleIdx = -1;
 
       window.VoiceMerger.startRecording({
         onDone: async (blob, durSec) => {
           clearInterval(chunkRecTimer);
           state.recordingChunkIdx = -1;
           state.recordingChunkSec = 0;
-          const row = await window.VoiceMerger.saveChunk(lesson.id, idx, blob, durSec);
-          state.myVoiceChunks[row.key] = row;
-          state.mergedUrl = null;
-          window.SoundFX.correct();
+          try {
+            const row = await window.VoiceMerger.saveChunk(vKey, idx, blob, durSec);
+            state.myVoiceChunks[row.key] = row;
+            state.mergedUrl = null;
+            window.SoundFX.correct();
+          } catch (err) {
+            state.myVoiceErr = "บันทึกเสียงไม่สำเร็จ (พื้นที่เบราว์เซอร์อาจเต็ม ลองลบเสียงบทเก่าออกก่อนครับ): " + (err?.message || "");
+          }
           render();
         },
         onError: (msg) => {
@@ -1406,22 +1464,30 @@
     } else if (action === "delete-chunk-rec") {
       const idx = Number(btn.getAttribute("data-idx") || 0);
       const lesson = getLesson();
-      window.VoiceMerger.deleteChunk(lesson.id, idx).then(() => {
-        delete state.myVoiceChunks[window.VoiceMerger.chunkKey(lesson.id, idx)];
+      const vKey = getVoiceLessonKey(lesson);
+      window.VoiceMerger.deleteChunk(vKey, idx).then(() => {
+        delete state.myVoiceChunks[window.VoiceMerger.chunkKey(vKey, idx)];
         state.mergedUrl = null;
+        if (state.playingSingleIdx === idx) {
+          window.VoiceMerger.stopSingleChunk();
+          state.playingSingleIdx = -1;
+        }
         render();
       });
     } else if (action === "clear-myvoice-lesson") {
       const lesson = getLesson();
-      if (!confirm("ต้องการลบเสียงที่อัดไว้ทั้งหมดของบทนี้ใช่ไหมครับ?")) return;
-      const fullList = getLessonFullList(lesson);
+      if (!confirm("ต้องการลบเสียงที่อัดไว้ทั้งหมดของโหมดนี้ในบทนี้ใช่ไหมครับ?")) return;
+      const list = getVoiceList(lesson);
+      const vKey = getVoiceLessonKey(lesson);
       window.VoiceMerger.stopSequential();
-      window.VoiceMerger.clearLessonChunks(lesson.id, fullList.length).then(() => {
-        for (let i = 0; i < fullList.length; i++) {
-          delete state.myVoiceChunks[window.VoiceMerger.chunkKey(lesson.id, i)];
+      window.VoiceMerger.stopSingleChunk();
+      window.VoiceMerger.clearLessonChunks(vKey, list.length).then(() => {
+        for (let i = 0; i < list.length; i++) {
+          delete state.myVoiceChunks[window.VoiceMerger.chunkKey(vKey, i)];
         }
         state.mergedUrl = null;
         state.playingMyVoiceIdx = -1;
+        state.playingSingleIdx = -1;
         render();
       });
     } else if (action === "play-myvoice-seq") {
