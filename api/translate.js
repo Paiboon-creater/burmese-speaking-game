@@ -41,7 +41,7 @@ function splitThaiEssay(rawText) {
   return sentences.slice(0, 30); // max 30 sentences per essay
 }
 
-async function translateOne(thText) {
+async function translateViaGoogle(thText) {
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=my&dt=t&dt=rm&q=${encodeURIComponent(thText)}`;
   const res = await fetch(url, {
     headers: {
@@ -49,7 +49,7 @@ async function translateOne(thText) {
       Referer: "https://translate.google.com/",
     },
   });
-  if (!res.ok) throw new Error(`Upstream HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Google HTTP ${res.status}`);
   const data = await res.json();
   const blocks = Array.isArray(data?.[0]) ? data[0] : [];
 
@@ -61,11 +61,31 @@ async function translateOne(thText) {
       if (b[0] === null && typeof b[2] === "string") pron = b[2];
     }
   }
-  return {
-    th: thText,
-    mm: mm.trim(),
-    pron: pron.trim(),
-  };
+  if (!mm.trim()) throw new Error("Empty Google result");
+  return { th: thText, mm: mm.trim(), pron: pron.trim() };
+}
+
+async function translateViaMyMemory(thText) {
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(thText)}&langpair=th|my`;
+  const res = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0" },
+  });
+  if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
+  const data = await res.json();
+  const mm = String(data?.responseData?.translatedText || "").trim();
+  if (!mm || mm.toUpperCase().includes("MYMEMORY WARNING")) {
+    throw new Error("MyMemory unavailable");
+  }
+  return { th: thText, mm, pron: "" };
+}
+
+async function translateOne(thText) {
+  // Try MyMemory first on Vercel serverless (Google often 429s shared cloud IPs), then fallback to Google
+  try {
+    return await translateViaMyMemory(thText);
+  } catch {
+    return await translateViaGoogle(thText);
+  }
 }
 
 module.exports = async function handler(req, res) {

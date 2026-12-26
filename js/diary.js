@@ -96,6 +96,63 @@
     dState.playingSeqIdx = -1;
   }
 
+  function splitThaiEssayClient(rawText) {
+    const lines = rawText
+      .replace(/\r\n/g, "\n")
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sentences = [];
+    for (const line of lines) {
+      if (line.length > 55) {
+        const parts = line.split(/(?<=[.!?])\s+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
+        for (const p of parts) {
+          if (p.length > 85) {
+            const words = p.split(/\s+/);
+            let buf = "";
+            for (const w of words) {
+              if (buf && (buf + " " + w).length > 65) {
+                sentences.push(buf.trim());
+                buf = w;
+              } else {
+                buf = buf ? buf + " " + w : w;
+              }
+            }
+            if (buf.trim()) sentences.push(buf.trim());
+          } else {
+            sentences.push(p);
+          }
+        }
+      } else {
+        sentences.push(line);
+      }
+    }
+    return sentences.slice(0, 30);
+  }
+
+  async function translateDirectlyInBrowser(rawText) {
+    const parts = splitThaiEssayClient(rawText);
+    const out = [];
+    for (const part of parts) {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=my&dt=t&dt=rm&q=${encodeURIComponent(part)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const blocks = Array.isArray(data?.[0]) ? data[0] : [];
+      let mm = "";
+      let pron = "";
+      for (const b of blocks) {
+        if (Array.isArray(b)) {
+          if (typeof b[0] === "string") mm += b[0];
+          if (b[0] === null && typeof b[2] === "string") pron = b[2];
+        }
+      }
+      if (mm.trim()) out.push({ th: part, mm: mm.trim(), pron: pron.trim() });
+    }
+    if (out.length === 0) throw new Error("Empty translation");
+    return out;
+  }
+
   async function translateAndCreate() {
     const titleEl = document.getElementById("diaryTitleInput");
     const dateEl = document.getElementById("diaryDateInput");
@@ -116,14 +173,22 @@
     triggerRender();
 
     try {
-      const res = await fetch("/api/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: dState.draftText }),
-      });
-      const data = await res.json();
-      if (!res.ok || !Array.isArray(data.sentences) || data.sentences.length === 0) {
-        throw new Error(data.error || "ไม่สามารถแปลข้อความได้");
+      let sentences = null;
+      // 1) Try direct browser Google Translate first (fast, natural, includes pronunciation, no Vercel IP 429!)
+      try {
+        sentences = await translateDirectlyInBrowser(dState.draftText);
+      } catch {
+        // 2) Fallback to our Vercel /api/translate (uses MyMemory + Google)
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: dState.draftText }),
+        });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.sentences) || data.sentences.length === 0) {
+          throw new Error(data.error || "ไม่สามารถแปลข้อความได้");
+        }
+        sentences = data.sentences;
       }
 
       const newEssay = {
@@ -131,7 +196,7 @@
         date: dState.draftDate,
         title: dState.draftTitle || `เรียงความวันที่ ${dState.draftDate}`,
         rawThai: dState.draftText,
-        sentences: data.sentences,
+        sentences,
         createdAt: new Date().toISOString(),
       };
 
