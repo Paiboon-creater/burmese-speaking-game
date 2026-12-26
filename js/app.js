@@ -840,26 +840,41 @@
 
     const allLessons = getLessons();
     const isFlashcards = state.activeSection === "flashcards";
+    const isDiary = state.activeSection === "diary";
+    const diaryCount = window.DiaryStudio ? window.DiaryStudio.getCount() : 0;
     const switcherHtml = `
       <div class="fc-lesson-switcher">
-        <button
-          type="button"
-          class="btn ${isFlashcards ? "btn-mint" : "btn-pink"}"
-          style="width:100%; justify-content:space-between; border-width:3px;"
-          data-action="open-flashcards"
-        >
-          <span>⚡ บทพื้นฐาน: บัตรคำอ่านไว 3 วิ (55 คำ)</span>
-          <span style="font-size:11.5px; font-weight:900; background:#ffffff; padding:2px 9px; border-radius:999px; border:1.5px solid #0f172a;">
-            ${isFlashcards ? "กำลังเปิดอยู่" : "ฝึกก่อนอ่านประโยค"}
-          </span>
-        </button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button
+            type="button"
+            class="btn ${isFlashcards ? "btn-mint" : "btn-pink"}"
+            style="flex:1; min-width:210px; justify-content:space-between; border-width:3px;"
+            data-action="open-flashcards"
+          >
+            <span>⚡ บัตรคำอ่านไว 3 วิ (55 คำ)</span>
+            <span style="font-size:11.5px; font-weight:900; background:#ffffff; padding:2px 9px; border-radius:999px; border:1.5px solid #0f172a;">
+              ${isFlashcards ? "เปิดอยู่" : "พื้นฐาน"}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="btn ${isDiary ? "btn-mint" : "btn-sky"}"
+            style="flex:1; min-width:220px; justify-content:space-between; border-width:3px;"
+            data-action="open-diary"
+          >
+            <span>📓 สมุดเรียงความประจำวัน (ไทย→พม่า)</span>
+            <span style="font-size:11.5px; font-weight:900; background:#ffffff; padding:2px 9px; border-radius:999px; border:1.5px solid #0f172a;">
+              ${isDiary ? "เปิดอยู่" : `${diaryCount} เรื่อง`}
+            </span>
+          </button>
+        </div>
         ${
           allLessons.length > 0
             ? `
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
                 ${allLessons
                   .map((ls, lsIdx) => {
-                    const isAct = !isFlashcards && lsIdx === state.lessonIndex;
+                    const isAct = !isFlashcards && !isDiary && lsIdx === state.lessonIndex;
                     const lsPassed = ls.sentences.filter((s) => (p.passedIds || []).includes(s.id)).length;
                     return `
                       <button
@@ -886,6 +901,13 @@
       return `
         ${switcherHtml}
         ${window.FlashcardGame.renderSetupSection()}
+      `;
+    }
+
+    if (isDiary && window.DiaryStudio) {
+      return `
+        ${switcherHtml}
+        ${window.DiaryStudio.renderSection()}
       `;
     }
 
@@ -1274,6 +1296,12 @@
 
   // Global Delegated Clicks
   document.addEventListener("click", (e) => {
+    const diaryBtn = e.target.closest("[data-diary]");
+    if (diaryBtn && window.DiaryStudio) {
+      window.DiaryStudio.handleAction(diaryBtn);
+      return;
+    }
+
     const fcBtn = e.target.closest("[data-fc]");
     if (fcBtn && window.FlashcardGame) {
       window.FlashcardGame.handleAction(
@@ -1305,6 +1333,20 @@
       window.SoundFX.pop();
       state.view = state.player.hasNamed ? "home" : "welcome";
       render();
+    } else if (action === "open-diary") {
+      if (window.FlashcardGame) window.FlashcardGame.stop();
+      window.SoundFX.stopSpeech();
+      window.BurmeseSpeech.stopListening();
+      if (window.VoiceMerger) {
+        window.VoiceMerger.stopSequential();
+        window.VoiceMerger.stopSingleChunk();
+      }
+      state.speakingStoryIdx = -1;
+      state.activeSection = "diary";
+      state.view = "home";
+      window.SoundFX.pop();
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (action === "open-flashcards") {
       if (window.FlashcardGame) window.FlashcardGame.stop();
       window.SoundFX.stopSpeech();
@@ -1679,6 +1721,9 @@
     state.view = state.player.hasNamed ? "home" : "welcome";
     if (window.FlashcardGame) {
       window.FlashcardGame.init(render);
+    }
+    if (window.DiaryStudio) {
+      window.DiaryStudio.init(render);
     }
     if (window.VoiceMerger) {
       window.VoiceMerger.loadAllChunks().then((map) => {
