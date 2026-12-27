@@ -50,10 +50,28 @@
       .replace(/'/g, "&#39;");
   }
 
+  function toThaiPron(mm, fallback) {
+    if (window.BurmeseThaiPron) return window.BurmeseThaiPron.ensureThaiPron(mm, fallback);
+    return fallback || "";
+  }
+
   function loadEssays() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       dState.essays = raw ? JSON.parse(raw) : [];
+      // Auto-upgrade any old English romanization to Thai phonetic reading
+      let changed = false;
+      dState.essays.forEach((e) => {
+        (e.sentences || []).forEach((s) => {
+          const tp = toThaiPron(s.mm, s.pron);
+          if (tp && tp !== s.pron) { s.pron = tp; changed = true; }
+          (s.words || []).forEach((w) => {
+            const wp = toThaiPron(w.mm, w.pron);
+            if (wp && wp !== w.pron) { w.pron = wp; changed = true; }
+          });
+        });
+      });
+      if (changed) saveEssays();
     } catch {
       dState.essays = [];
     }
@@ -179,24 +197,110 @@
     return sentences.slice(0, 40);
   }
 
+  const THAI_STOP_WORDS = new Set([
+    "ที่", "และ", "ก็", "จะ", "ได้", "ใน", "ของ", "ให้", "กับ", "ไป", "มา", "ว่า",
+    "เป็น", "มี", "ไม่", "ๆ", "นะ", "ครับ", "ค่ะ", "คะ", "เลย", "กัน", "อยู่", "แล้ว", "จึง", "เพื่อ", "อย่าง"
+  ]);
+
+  function extractThaiWordsFromSentence(thText) {
+    const clean = String(thText || "").trim();
+    if (!clean) return [];
+    let rawTokens = [];
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      try {
+        const seg = new Intl.Segmenter("th", { granularity: "word" });
+        rawTokens = [...seg.segment(clean)]
+          .filter((x) => x.isWordLike)
+          .map((x) => x.segment.trim());
+      } catch {}
+    }
+    if (rawTokens.length === 0) {
+      rawTokens = clean.split(/\s+/).filter(Boolean);
+    }
+    const seen = new Set();
+    const out = [];
+    for (const w of rawTokens) {
+      if (w.length < 2) continue;
+      if (THAI_STOP_WORDS.has(w)) continue;
+      if (/^[0-9.,!?:;"'()\-]+$/.test(w)) continue;
+      if (!seen.has(w)) {
+        seen.add(w);
+        out.push(w);
+      }
+    }
+    return out;
+  }
+
+  async function translateSingleText(thText) {
+    try {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=my&dt=t&q=${encodeURIComponent(thText)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("gfail");
+      const data = await res.json();
+      const blocks = Array.isArray(data?.[0]) ? data[0] : [];
+      let mm = "";
+      for (const b of blocks) {
+        if (Array.isArray(b) && typeof b[0] === "string") mm += b[0];
+      }
+      mm = mm.trim();
+      if (mm) return { th: thText, mm, pron: toThaiPron(mm, "") };
+    } catch {}
+    // Fallback to server API
+    const res = await fetch("/api/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: thText }),
+    });
+    const data = await res.json();
+    const first = Array.isArray(data.sentences) ? data.sentences[0] : null;
+    if (first && first.mm) {
+      return { th: thText, mm: first.mm.trim(), pron: toThaiPron(first.mm, "") };
+    }
+    return null;
+  }
+
+  async function enrichSentencesWithWords(sentences) {
+    // Collect unique Thai words across all sentences in this essay
+    const uniqueWords = [];
+    const seen = new Set();
+    const perSentenceTokens = sentences.map((s) => {
+      const toks = extractThaiWordsFromSentence(s.th);
+      toks.forEach((t) => {
+        if (!seen.has(t)) {
+          seen.add(t);
+          uniqueWords.push(t);
+        }
+      });
+      return toks;
+    });
+
+    // Translate unique words in fast batches of 6
+    const wordMap = new Map();
+    const capped = uniqueWords.slice(0, 60);
+    for (let i = 0; i < capped.length; i += 6) {
+      const batch = capped.slice(i, i + 6);
+      const results = await Promise.all(batch.map((w) => translateSingleText(w).catch(() => null)));
+      results.forEach((r) => {
+        if (r && r.mm && /[\u1000-\u109F]/.test(r.mm)) {
+          wordMap.set(r.th, r);
+        }
+      });
+    }
+
+    return sentences.map((s, idx) => ({
+      th: s.th,
+      mm: s.mm,
+      pron: toThaiPron(s.mm, s.pron),
+      words: perSentenceTokens[idx].map((t) => wordMap.get(t)).filter(Boolean),
+    }));
+  }
+
   async function translateDirectlyInBrowser(rawText) {
     const parts = splitThaiEssayClient(rawText);
     const out = [];
     for (const part of parts) {
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=my&dt=t&dt=rm&q=${encodeURIComponent(part)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const blocks = Array.isArray(data?.[0]) ? data[0] : [];
-      let mm = "";
-      let pron = "";
-      for (const b of blocks) {
-        if (Array.isArray(b)) {
-          if (typeof b[0] === "string") mm += b[0];
-          if (b[0] === null && typeof b[2] === "string") pron = b[2];
-        }
-      }
-      if (mm.trim()) out.push({ th: part, mm: mm.trim(), pron: pron.trim() });
+      const item = await translateSingleText(part);
+      if (item && item.mm) out.push(item);
     }
     if (out.length === 0) throw new Error("Empty translation");
     return out;
@@ -222,23 +326,9 @@
     triggerRender();
 
     try {
-      let sentences = null;
-      // 1) Try direct browser Google Translate first (fast, natural, includes pronunciation, no Vercel IP 429!)
-      try {
-        sentences = await translateDirectlyInBrowser(dState.draftText);
-      } catch {
-        // 2) Fallback to our Vercel /api/translate (uses MyMemory + Google)
-        const res = await fetch("/api/translate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: dState.draftText }),
-        });
-        const data = await res.json();
-        if (!res.ok || !Array.isArray(data.sentences) || data.sentences.length === 0) {
-          throw new Error(data.error || "ไม่สามารถแปลข้อความได้");
-        }
-        sentences = data.sentences;
-      }
+      let sentences = await translateDirectlyInBrowser(dState.draftText);
+      // Extract word-by-word vocabulary + Thai phonetic readings!
+      sentences = await enrichSentencesWithWords(sentences);
 
       const newEssay = {
         id: "diary_" + Date.now(),
@@ -266,26 +356,61 @@
     }
   }
 
+  async function ensureAllEssaysHaveWords() {
+    let updated = false;
+    for (const e of dState.essays) {
+      const missingWords = (e.sentences || []).some((s) => !Array.isArray(s.words) || s.words.length === 0);
+      if (missingWords) {
+        e.sentences = await enrichSentencesWithWords(e.sentences || []);
+        updated = true;
+      }
+    }
+    if (updated) saveEssays();
+  }
+
   function encodeEssaysPayload() {
-    const compact = dState.essays.slice(0, 25).map((e) => ({
-      id: e.id,
-      d: e.date || "",
-      t: e.title || "",
-      s: (e.sentences || []).map((s) => [s.th || "", s.mm || "", s.pron || ""]),
-    }));
-    const json = JSON.stringify({ v: 1, e: compact });
+    const compact = dState.essays.slice(0, 20).map((e) => {
+      const wordSeen = new Set();
+      const wordList = [];
+      (e.sentences || []).forEach((s) => {
+        (s.words || []).forEach((w) => {
+          const k = (w.mm || "").trim();
+          if (k && !wordSeen.has(k)) {
+            wordSeen.add(k);
+            wordList.push([w.th || "", w.mm || "", toThaiPron(w.mm, w.pron)]);
+          }
+        });
+      });
+      return {
+        id: e.id,
+        d: e.date || "",
+        t: e.title || "",
+        w: wordList,
+        s: (e.sentences || []).map((s) => [s.th || "", s.mm || "", toThaiPron(s.mm, s.pron)]),
+      };
+    });
+    const json = JSON.stringify({ v: 2, e: compact });
     const bytes = new TextEncoder().encode(json);
     let bin = "";
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
-  function sendEssaysToVocabGame(targetPage) {
+  async function sendEssaysToVocabGame(targetPage) {
     if (!dState.essays || dState.essays.length === 0) {
       dState.errorMsg = "ยังไม่มีเรียงความที่บันทึกไว้ครับ กรุณาพิมพ์แล้วกดแปลอย่างน้อย 1 เรื่องก่อน";
       triggerRender();
       return;
     }
+    dState.translating = true;
+    dState.errorMsg = "";
+    triggerRender();
+    try {
+      await ensureAllEssaysHaveWords();
+    } catch {}
+    dState.translating = false;
+    triggerRender();
+
     const payload = encodeEssaysPayload();
     const base =
       targetPage === "reels"
@@ -443,8 +568,26 @@
                       <div style="font-size:13px; font-weight:800; color:#475569;">🇹🇭 ${esc(s.th)}</div>
                       <div class="myanmar-text" style="font-size:21px; font-weight:800; line-height:1.7; color:#0f172a; margin-top:3px;">${esc(s.mm)}</div>
                       ${
-                        s.pron
-                          ? `<div style="font-size:12.5px; font-weight:800; color:#1e40af; margin-top:2px;">🗣️ ${esc(s.pron)}</div>`
+                        toThaiPron(s.mm, s.pron)
+                          ? `<div style="font-size:14px; font-weight:800; color:#1e40af; margin-top:2px;">🗣️ คำอ่าน: ${esc(toThaiPron(s.mm, s.pron))}</div>`
+                          : ""
+                      }
+                      ${
+                        Array.isArray(s.words) && s.words.length > 0
+                          ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                              ${s.words
+                                .map(
+                                  (w) => `
+                                  <button type="button" data-action="speak-text" data-mm="${esc(w.mm)}" data-rate="0.9"
+                                    style="display:inline-flex; flex-direction:column; align-items:flex-start; gap:1px; background:#f8fafc; border:1.5px solid #94a3b8; border-radius:10px; padding:5px 9px; cursor:pointer; font-family:inherit; text-align:left;">
+                                    <span class="myanmar-text" style="font-size:15px; font-weight:800; color:#0f172a;">🔊 ${esc(w.mm)}</span>
+                                    <span style="font-size:11.5px; font-weight:800; color:#1e40af;">${esc(toThaiPron(w.mm, w.pron))}</span>
+                                    <span style="font-size:11.5px; font-weight:700; color:#334155;">= ${esc(w.th)}</span>
+                                  </button>
+                                `
+                                )
+                                .join("")}
+                            </div>`
                           : ""
                       }
                     </div>
