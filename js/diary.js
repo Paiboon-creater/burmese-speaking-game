@@ -266,6 +266,34 @@
     }
   }
 
+  function encodeEssaysPayload() {
+    const compact = dState.essays.slice(0, 25).map((e) => ({
+      id: e.id,
+      d: e.date || "",
+      t: e.title || "",
+      s: (e.sentences || []).map((s) => [s.th || "", s.mm || "", s.pron || ""]),
+    }));
+    const json = JSON.stringify({ v: 1, e: compact });
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function sendEssaysToVocabGame(targetPage) {
+    if (!dState.essays || dState.essays.length === 0) {
+      dState.errorMsg = "ยังไม่มีเรียงความที่บันทึกไว้ครับ กรุณาพิมพ์แล้วกดแปลอย่างน้อย 1 เรื่องก่อน";
+      triggerRender();
+      return;
+    }
+    const payload = encodeEssaysPayload();
+    const base =
+      targetPage === "reels"
+        ? "https://burmesevocab-game.vercel.app/reels.html"
+        : "https://burmesevocab-game.vercel.app/";
+    window.open(`${base}#import_diary=${payload}`, "_blank");
+  }
+
   function renderSection() {
     const active = getActiveEssay();
 
@@ -472,9 +500,31 @@
     }
 
     // 3) Saved Daily Essays Archive
+    const totalDiarySentences = dState.essays.reduce((sum, e) => sum + (e.sentences ? e.sentences.length : 0), 0);
     const archiveHtml = `
       <section class="card card-lavender">
-        <h3 style="margin:0 0 10px; font-size:16.5px; font-weight:900;">📚 สมุดเรียงความที่บันทึกไว้ (${dState.essays.length} เรื่อง)</h3>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:16.5px; font-weight:900;">📚 สมุดเรียงความที่บันทึกไว้ (${dState.essays.length} เรื่อง • ${totalDiarySentences} ประโยค)</h3>
+        </div>
+        ${
+          dState.essays.length > 0
+            ? `
+              <div style="background:#ffffff; border:2.5px solid #0f172a; border-radius:14px; padding:10px 12px; margin-bottom:12px;">
+                <div style="font-size:12.5px; font-weight:800; color:#1e3a8a; margin-bottom:8px;">
+                  🎮 นำเรียงความทั้งหมด (${dState.essays.length} เรื่อง / ${totalDiarySentences} ประโยค) ไปเล่นทายคำศัพท์:
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-mint" style="flex:1; min-width:190px; justify-content:center;" data-diary="send-vocab-game">
+                    🐘 ส่งไปเกมส์ทายคำศัพท์หลัก
+                  </button>
+                  <button type="button" class="btn btn-sm btn-yellow" style="flex:1; min-width:190px; justify-content:center;" data-diary="send-reels-game">
+                    🎬 ส่งไปโหมด Reels 9:16
+                  </button>
+                </div>
+              </div>
+            `
+            : ""
+        }
         ${
           dState.essays.length === 0
             ? `<div style="font-size:13px; font-weight:700; color:#475569; padding:8px 2px;">
@@ -529,6 +579,12 @@
       triggerRender();
     } else if (act === "translate") {
       translateAndCreate();
+    } else if (act === "send-vocab-game") {
+      if (window.SoundFX) window.SoundFX.correct();
+      sendEssaysToVocabGame("main");
+    } else if (act === "send-reels-game") {
+      if (window.SoundFX) window.SoundFX.correct();
+      sendEssaysToVocabGame("reels");
     } else if (act === "open-essay") {
       stopAllAudio();
       dState.activeId = btn.getAttribute("data-id");
