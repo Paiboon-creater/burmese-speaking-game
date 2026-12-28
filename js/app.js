@@ -9,7 +9,7 @@
     homeTab: "story", // "story" (อ่านบทความเต็มๆ ก่อน) | "sentences" | "vocab"
     showFullArticleThai: false,
     player: null,
-    lessonIndex: 8, // เปิดมาเจอ บทที่ 9 ล่าสุดทันที (สลับไปบทที่ 1–9 ได้ตลอด)
+    lessonIndex: 9, // เปิดมาเจอ บทที่ 10 ล่าสุดทันที (สลับไปบทที่ 1–10 ได้ตลอด)
     sentenceIndex: 0,
     showPron: true,
     showThai: true,
